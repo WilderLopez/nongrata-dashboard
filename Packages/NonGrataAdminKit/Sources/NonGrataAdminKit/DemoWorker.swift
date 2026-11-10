@@ -32,7 +32,7 @@ public final class DemoWorker: HTTPTransport {
         self.now = now
         let t = now()
         devices = [
-            AdminDevice(deviceID: Self.deviceID, name: "This device", platform: .ios, role: .admin, status: .active,
+            AdminDevice(deviceID: Self.deviceID, name: "My iPhone", platform: .ios, role: .admin, status: .active,
                         createdAt: t.addingTimeInterval(-86_400 * 12), lastUsedAt: t, revokedAt: nil),
             AdminDevice(deviceID: "dev-ipad-2", name: "Support iPad", platform: .ipados, role: .read, status: .active,
                         createdAt: t.addingTimeInterval(-86_400 * 5), lastUsedAt: t.addingTimeInterval(-3_600 * 6), revokedAt: nil),

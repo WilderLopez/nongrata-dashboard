@@ -3,32 +3,40 @@
 import NonGrataAdminKit
 import SwiftUI
 
-/// Three columns: Workers, then the selected Worker's apps and sections, then the section.
+/// On iPhone, one navigation stack rooted at Home. On iPad in a wide window and on the Mac, a
+/// short sidebar (Home, Banned, Activity, Settings) and the same screens as detail.
 struct RootView: View {
     @Environment(AppModel.self) private var model
-    @State private var columns: NavigationSplitViewVisibility = .all
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
+
+    private var usesSidebar: Bool {
+        #if os(macOS)
+        true
+        #else
+        sizeClass == .regular
+        #endif
+    }
 
     var body: some View {
         @Bindable var model = model
-        NavigationSplitView(columnVisibility: $columns) {
-            SidebarView()
-                .navigationSplitViewColumnWidth(min: 220, ideal: 260)
-        } content: {
-            if let ref = model.selectedWorker, let session = model.session(for: ref) {
-                WorkerSectionsView(ref: ref, session: session)
-                    .navigationSplitViewColumnWidth(min: 240, ideal: 280)
+        Group {
+            if usesSidebar && model.currentSession?.isReady == true {
+                SplitLayout()
             } else {
-                ContentUnavailableView("Choose a Worker", systemImage: "server.rack",
-                                       description: Text("Select a Worker in the sidebar."))
-            }
-        } detail: {
-            NavigationStack {
-                DetailView()
+                StackLayout()
             }
         }
+        .environment(\.usesSidebar, usesSidebar && model.currentSession?.isReady == true)
         .sheet(isPresented: $model.isAddingWorker, onDismiss: { model.incomingLink = nil }) {
-            AddWorkerView(initialLink: model.incomingLink)
+            #if DEBUG
+            PairingView(initialLink: model.incomingLink, demoPending: model.demoPairing)
                 .environment(model)
+            #else
+            PairingView(initialLink: model.incomingLink)
+                .environment(model)
+            #endif
         }
         .alert("NonGrata", isPresented: Binding(get: { model.notice != nil }, set: { if !$0 { model.notice = nil } })) {
             Button("OK", role: .cancel) {}
@@ -38,62 +46,190 @@ struct RootView: View {
     }
 }
 
-/// The third column: whatever the middle column selected.
-private struct DetailView: View {
+private struct StackLayout: View {
     @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        NavigationStack(path: $model.path) {
+            WorkerRoot(section: .home)
+                .navigationDestination(for: Destination.self) { DestinationView(destination: $0) }
+        }
+    }
+}
+
+private struct SplitLayout: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        NavigationSplitView {
+            SidebarView()
+                .navigationSplitViewColumnWidth(min: 200, ideal: 230)
+        } detail: {
+            NavigationStack(path: $model.path) {
+                WorkerRoot(section: model.section)
+                    .navigationDestination(for: Destination.self) { DestinationView(destination: $0) }
+            }
+        }
+        .onAppear { model.trimPathForSidebar() }
+    }
+}
+
+private struct SidebarView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        // iOS wants an optional selection; a tap outside the rows must not clear it.
+        let selection = Binding<Pane?>(get: { model.section }, set: { if let pane = $0 { model.section = pane } })
+        List(selection: selection) {
+            if model.workerRefs.count > 1 {
+                Section { WorkerPickerRow() }
+            }
+            Section {
+                Label("Home", systemImage: "house").tag(Pane.home)
+                Label("Banned", systemImage: "nosign").tag(Pane.bans)
+                Label("Activity", systemImage: "clock.arrow.circlepath").tag(Pane.activity)
+                Label("Settings", systemImage: "gearshape").tag(Pane.settings)
+            }
+        }
+        .navigationTitle(model.currentSession.map { $0.isDemo ? String(localized: "Demo") : $0.title } ?? "NonGrata")
+        .onChange(of: model.section) { model.path = [] }
+    }
+}
+
+/// The current Worker's screen for a section, or the state that stops it: nothing paired, a
+/// pairing waiting for approval, a key that stopped working, a token Worker in a release build.
+private struct WorkerRoot: View {
+    @Environment(AppModel.self) private var model
+    let section: Pane
 
     var body: some View {
         if let ref = model.selectedWorker, let session = model.session(for: ref) {
-            if let reason = session.unusableReason {
-                ContentUnavailableView("Cannot Use This Worker", systemImage: "lock.slash", description: Text(reason))
-            } else if case .paired(let id) = ref, let worker = model.worker(id), worker.isKeyLost {
-                NeedsPairingAgainView(worker: worker)
-            } else if case .paired(let id) = ref, let worker = model.worker(id), worker.isPending {
-                PendingApprovalView(worker: worker)
-            } else if let route = model.route {
-                RouteView(route: route, session: session)
-            } else {
-                ContentUnavailableView("Choose a Section", systemImage: "sidebar.squares.leading",
-                                       description: Text("Pick an app and a section."))
+            Group {
+                if let reason = session.unusableReason {
+                    ContentUnavailableView("Cannot Use This Worker", systemImage: "lock.slash", description: Text(reason))
+                        .toolbar { SettingsToolbar() }
+                } else if case .paired(let id) = ref, let worker = model.worker(id), worker.isKeyLost {
+                    NeedsPairingAgainView(worker: worker)
+                        .toolbar { SettingsToolbar() }
+                } else if case .paired(let id) = ref, let worker = model.worker(id), worker.isPending {
+                    PendingApprovalView(worker: worker)
+                        .toolbar { SettingsToolbar() }
+                } else {
+                    switch section {
+                    case .home: HomeView(session: session)
+                    case .bans: BansView(session: session)
+                    case .activity: ActivityView(session: session)
+                    case .settings: SettingsView(session: session)
+                    }
+                }
             }
+            .task(id: ObjectIdentifier(session)) { await session.loadApps() }
         } else {
-            ContentUnavailableView("No Worker Selected", systemImage: "server.rack")
+            WelcomeView()
         }
     }
 }
 
-struct RouteView: View {
-    let route: Route
-    let session: WorkerSession
+/// A way to Settings (to remove or switch Workers) from the screens that replace Home.
+private struct SettingsToolbar: ToolbarContent {
+    var body: some ToolbarContent {
+        ToolbarItem(placement: .primaryAction) {
+            NavigationLink(value: Destination.settings) {
+                Label("Settings", systemImage: "gearshape")
+            }
+        }
+    }
+}
+
+private struct DestinationView: View {
+    @Environment(AppModel.self) private var model
+    let destination: Destination
 
     var body: some View {
-        switch route {
-        case .overview(let app): OverviewView(session: session, app: app).id(route)
-        case .bans(let app): BansView(session: session, app: app).id(route)
-        case .lookup(let app): LookupView(session: session, app: app).id(route)
-        case .checks(let app): ChecksView(session: session, app: app).id(route)
-        case .log(let app): AdminLogView(session: session, app: app).id(route)
-        case .devices: DevicesView(session: session)
-        case .worker: WorkerInfoView(session: session)
+        if let session = model.currentSession {
+            switch destination {
+            case .bans: BansView(session: session)
+            case .activity: ActivityView(session: session)
+            case .settings: SettingsView(session: session)
+            case .device(let ref): DeviceView(session: session, ref: ref)
+            case .identifier: IdentifierView(session: session)
+            case .devices: DevicesView(session: session)
+            case .workers: WorkersView()
+            }
+        } else {
+            WorkersView()
         }
     }
 }
 
+extension WorkerSession {
+    /// Whether the normal screens can show: not pending, not with a lost key, usable.
+    var isReady: Bool {
+        !isPending && !isKeyLost && unusableReason == nil
+    }
+}
+
+// MARK: - States
+
 /// The first launch, and whenever no Worker is paired.
-struct EmptyStateView: View {
+struct WelcomeView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        ContentUnavailableView {
-            Label("No Workers Yet", systemImage: "shield.lefthalf.filled")
-        } description: {
-            Text("Pair this device with your NonGrata Worker to ban, unban and inspect devices. Run pnpm ng pair on your computer to get a pairing code.")
-        } actions: {
-            Button("Add Worker") { model.isAddingWorker = true }
-                .buttonStyle(.borderedProminent)
-            Button("Try the Demo") { model.startDemo() }
-                .buttonStyle(.bordered)
+        ScrollView {
+            VStack(spacing: 28) {
+                Spacer(minLength: 40)
+                Image(systemName: "shield.lefthalf.filled")
+                    .font(.system(size: 64))
+                    .foregroundStyle(.tint)
+                    .accessibilityHidden(true)
+                VStack(spacing: 8) {
+                    Text("NonGrata")
+                        .font(.largeTitle.weight(.bold))
+                    Text("Look up a blocked user by their support code, unban them, or ban someone. From your phone, signed with Face ID.")
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: 420)
+                VStack(spacing: 12) {
+                    Button {
+                        model.isAddingWorker = true
+                    } label: {
+                        Label("Connect Your Worker", systemImage: "qrcode.viewfinder")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    Button {
+                        model.startDemo()
+                    } label: {
+                        Text("Try the Demo")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+                }
+                .frame(maxWidth: 360)
+                Text("Connecting takes a minute: run pnpm ng pair on your computer and scan the code it shows.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 360)
+                if let error = model.storageError {
+                    ErrorBanner(message: error) { model.reload() }
+                        .frame(maxWidth: 360)
+                }
+            }
+            .padding()
+            .frame(maxWidth: .infinity)
         }
+        .navigationTitle(Text(verbatim: ""))
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
+        #endif
     }
 }
 
@@ -105,9 +241,9 @@ struct NeedsPairingAgainView: View {
 
     var body: some View {
         ContentUnavailableView {
-            Label("Needs Pairing Again", systemImage: "key.slash")
+            Label("Pair Again", systemImage: "key.slash")
         } description: {
-            Text("This device’s key for \(worker.host) no longer works. That happens when Face ID or Touch ID is set up again: the key only works with the enrollment it was made with. Remove the Worker here, revoke this device from the terminal with pnpm ng devices revoke, and pair again.")
+            Text("This device’s key for \(worker.host) stopped working. That happens when Face ID or Touch ID is set up again, because the key is tied to it. Pair again from the terminal with pnpm ng pair; revoke the old entry with pnpm ng devices revoke.")
         } actions: {
             Button("Remove and Pair Again") {
                 Task {
@@ -122,5 +258,6 @@ struct NeedsPairingAgainView: View {
             .buttonStyle(.borderedProminent)
             if let error { Text(error).foregroundStyle(.red) }
         }
+        .navigationTitle(worker.host)
     }
 }

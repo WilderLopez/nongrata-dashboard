@@ -3,10 +3,13 @@
 import NonGrataAdminKit
 import SwiftUI
 
-/// Pairing (DEVICE-PAIRING.md section 2), from the device's side: get the link (QR or paste),
-/// show the Worker's host, claim, show the verification code, wait for the admin to approve.
-struct AddWorkerView: View {
+/// Pairing (DEVICE-PAIRING.md section 2), from the device's side, in three steps: get the link
+/// (QR or paste), check the Worker's address and claim, then compare the verification code with
+/// the terminal and wait for the approval.
+struct PairingView: View {
     let initialLink: String?
+    /// DEBUG screenshots: start at the verification step with this pending Worker.
+    var demoPending: PairedWorker?
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -27,6 +30,16 @@ struct AddWorkerView: View {
     @State private var claimError: String?
     @State private var deviceName = ThisDevice.defaultName
     @State private var isScanning = false
+    /// Without a camera to scan with (a Mac, the Simulator), the link field is open from the start.
+    @State private var isPasting = {
+        #if os(iOS)
+        !QRScannerView.isAvailable
+        #else
+        true
+        #endif
+    }()
+    /// Not a word to translate: the shape of the link.
+    private let linkPlaceholder: String = "nongrata://pair?…"
     #if DEBUG
     @State private var isUsingToken = false
     #endif
@@ -47,7 +60,7 @@ struct AddWorkerView: View {
                 case .ended(let message): endedStep(message)
                 }
             }
-            .navigationTitle("Add Worker")
+            .navigationTitle("Connect a Worker")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -62,10 +75,12 @@ struct AddWorkerView: View {
             }
         }
         #if os(macOS)
-        .frame(minWidth: 480, minHeight: 520)
+        .frame(minWidth: 500, minHeight: 560)
         #endif
         .onAppear {
-            if let initialLink, case .enter = step {
+            if let demoPending, case .enter = step {
+                step = .waiting(demoPending)
+            } else if let initialLink, case .enter = step {
                 linkText = initialLink
                 accept(initialLink)
             }
@@ -90,54 +105,55 @@ struct AddWorkerView: View {
         #endif
     }
 
-    // MARK: Steps
+    // MARK: Step 1: get the link
 
     private var enterStep: some View {
         Form {
             Section {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("On your computer, run:")
-                    Text("pnpm ng pair app=<your app> role=admin")
+                StepHeader(step: 1, total: 3, title: "Get a pairing code")
+                    .listRowSeparator(.hidden)
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("On your computer, in your NonGrata checkout, run:")
+                    Text(verbatim: "pnpm ng pair role=admin")
                         .font(.system(.callout, design: .monospaced))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(.quaternary, in: RoundedRectangle(cornerRadius: 6))
                         .textSelection(.enabled)
-                    Text("Then scan the QR code it shows, or paste the link under it.")
+                    Text("It shows a QR code and a link. They are valid for 10 minutes.")
+                        .foregroundStyle(.secondary)
                 }
+                .font(.callout)
                 .padding(.vertical, 4)
             }
             #if os(iOS)
             if QRScannerView.isAvailable {
                 Section {
-                    Button("Scan QR Code", systemImage: "qrcode.viewfinder") { isScanning = true }
+                    ProminentRowButton(action: { isScanning = true }) {
+                        Label("Scan QR Code", systemImage: "qrcode.viewfinder")
+                    }
                 }
             }
             #endif
             Section {
-                TextField("nongrata://pair?…", text: $linkText, axis: .vertical)
-                    .font(.system(.footnote, design: .monospaced))
-                    .lineLimit(2...6)
-                    .autocorrectionDisabled()
-                    #if os(iOS)
-                    .textInputAutocapitalization(.never)
-                    #endif
-                HStack {
-                    PasteButton(payloadType: String.self) { strings in
-                        guard let first = strings.first else { return }
-                        Task { @MainActor in
-                            linkText = first
-                            accept(first)
-                        }
-                    }
-                    Spacer()
+                if isPasting || !linkText.isEmpty {
+                    TextField(linkPlaceholder, text: $linkText, axis: .vertical)
+                        .font(.system(.footnote, design: .monospaced))
+                        .lineLimit(2...6)
+                        .autocorrectionDisabled()
+                        #if os(iOS)
+                        .textInputAutocapitalization(.never)
+                        #endif
                     Button("Continue") { accept(linkText) }
                         .disabled(linkText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                } else {
+                    Button("Paste the link instead", systemImage: "doc.on.clipboard") { isPasting = true }
                 }
                 if let linkError {
                     Label(linkError, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
                 }
-            } header: {
-                Text("Pairing link")
             } footer: {
-                Text("Pairing needs a NonGrata Worker version that supports it.")
+                Text("Use the link when scanning is not possible, for example on a Mac.")
             }
             #if DEBUG
             Section("Debug builds only") {
@@ -148,15 +164,19 @@ struct AddWorkerView: View {
         .formStyle(.grouped)
     }
 
+    // MARK: Step 2: check the address and claim
+
     private func confirmStep(_ link: PairingLink) -> some View {
         Form {
             Section {
-                VStack(alignment: .center, spacing: 12) {
+                StepHeader(step: 2, total: 3, title: "Check the address")
+                    .listRowSeparator(.hidden)
+                VStack(alignment: .center, spacing: 10) {
                     Image(systemName: "server.rack")
                         .font(.largeTitle)
                         .foregroundStyle(.tint)
                         .accessibilityHidden(true)
-                    Text("You are pairing with")
+                    Text("You are about to pair with")
                         .foregroundStyle(.secondary)
                     Text(link.host)
                         .font(.system(.title2, design: .monospaced).weight(.semibold))
@@ -165,8 +185,13 @@ struct AddWorkerView: View {
                         .lineLimit(3)
                         .textSelection(.enabled)
                         .accessibilityLabel(Text("Worker address \(link.host)"))
-                    Badge(text: link.role.title, color: link.role == .admin ? .red : .blue)
-                        .accessibilityHint("The role the Worker gives this device is confirmed after pairing.")
+                    HStack(spacing: 6) {
+                        Text(link.role.title).fontWeight(.medium)
+                        Text(verbatim: "·").foregroundStyle(.tertiary)
+                        Text(link.role.explanation).foregroundStyle(.secondary)
+                    }
+                    .font(.footnote)
+                    .accessibilityElement(children: .combine)
                     ExpiryText(expiresAt: link.expiresAt)
                 }
                 .frame(maxWidth: .infinity)
@@ -181,24 +206,31 @@ struct AddWorkerView: View {
                         .foregroundStyle(.orange)
                 }
             }
-            Section("This device") {
+            Section {
                 TextField("Name", text: $deviceName)
+            } header: {
+                Text("Name of this device")
+            } footer: {
+                Text("How it appears in the Worker’s device list.")
             }
             if let claimError {
                 Section { ErrorBanner(message: claimError) }
             }
             Section {
-                Button("Pair This Device") { Task { await claim(link) } }
-                    .frame(maxWidth: .infinity)
-                    .disabled(deviceName.trimmingCharacters(in: .whitespaces).isEmpty || link.expiresAt <= .now)
-                Button("Use Another Link") {
+                ProminentRowButton(action: { Task { await claim(link) } }) {
+                    Text("Pair This Device")
+                }
+                .disabled(deviceName.trimmingCharacters(in: .whitespaces).isEmpty || link.expiresAt <= .now)
+            } footer: {
+                Text("A new key is created in this device’s Secure Enclave. You will confirm with Face ID, Touch ID or your passcode.")
+            }
+            Section {
+                Button("This Is Not My Worker", role: .cancel) {
                     step = .enter
                     linkText = ""
                     claimError = nil
                 }
                 .frame(maxWidth: .infinity)
-            } footer: {
-                Text("A new key is created in this device’s Secure Enclave. You will be asked to confirm with Face ID, Touch ID or your passcode.")
             }
         }
         .formStyle(.grouped)
@@ -212,6 +244,8 @@ struct AddWorkerView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
+
+    // MARK: Outcome
 
     private func doneStep(_ worker: PairedWorker) -> some View {
         ContentUnavailableView {
@@ -235,7 +269,7 @@ struct AddWorkerView: View {
         } description: {
             Text(message)
         } actions: {
-            Button("Use Another Link") {
+            Button("Start Over") {
                 linkText = ""
                 step = .enter
             }
@@ -272,12 +306,14 @@ struct AddWorkerView: View {
     }
 
     private func cancel() {
-        if case .waiting(let worker) = step {
+        if case .waiting(let worker) = step, worker.url != DemoWorker.url {
             Task { try? await model.remove(worker, revoke: false) }
         }
         dismiss()
     }
 }
+
+// MARK: - Step 3: compare the codes
 
 /// The verification code and the wait for approval. Shown after a claim, and for a Worker that
 /// is still pending when the app is opened again.
@@ -291,61 +327,74 @@ struct PendingApprovalView: View {
     @Environment(AppModel.self) private var model
     @State private var error: String?
     @State private var attempt = 0
+    @State private var isCancelling = false
 
     var body: some View {
-        VStack(spacing: 24) {
-            Spacer()
-            Text("Verification code")
-                .font(.headline)
-                .foregroundStyle(.secondary)
-            Text(PairingCrypto.formatted(worker.pendingVerificationCode ?? ""))
-                .font(.system(size: 56, weight: .bold, design: .monospaced))
-                .minimumScaleFactor(0.5)
-                .lineLimit(1)
-                .textSelection(.enabled)
-                .accessibilityLabel(Text("Verification code \(spokenCode)"))
-            Text("Check that the terminal shows the same code, then approve it there. Never approve a code you did not expect.")
+        ScrollView {
+            VStack(spacing: 28) {
+                StepHeader(step: 3, total: 3, title: "Compare the codes", centered: true)
+                    .padding(.top, 24)
+                VerificationCodeView(code: worker.pendingVerificationCode ?? "")
+                VStack(spacing: 8) {
+                    Text("The terminal shows a code too.")
+                        .font(.headline)
+                    Text("Approve it there only if both codes match. If they differ, answer no: someone else may have claimed your pairing.")
+                        .foregroundStyle(.secondary)
+                }
                 .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
                 .frame(maxWidth: 420)
-            if let until = worker.pendingUntil, error == nil {
-                ExpiryText(expiresAt: until)
-            }
-            if let error {
-                ErrorBanner(message: error)
-                    .frame(maxWidth: 420)
-                HStack {
-                    Button("Try Again") {
-                        self.error = nil
-                        attempt += 1
-                    }
-                    .buttonStyle(.bordered)
-                    Button("Remove", role: .destructive) {
-                        Task { try? await model.remove(worker, revoke: false) }
-                    }
-                    .buttonStyle(.bordered)
+                if let until = worker.pendingUntil, error == nil {
+                    ExpiryText(expiresAt: until)
                 }
-            } else {
-                HStack(spacing: 8) {
-                    ProgressView()
-                    Text("Waiting for approval…")
+                if let error {
+                    ErrorBanner(message: error)
+                        .frame(maxWidth: 420)
+                    HStack {
+                        Button("Try Again") {
+                            self.error = nil
+                            attempt += 1
+                        }
+                        .buttonStyle(.bordered)
+                        Button("Cancel Pairing", role: .destructive) {
+                            Task { try? await model.remove(worker, revoke: false) }
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                } else {
+                    HStack(spacing: 8) {
+                        ProgressView()
+                        Text("Waiting for your approval in the terminal…")
+                    }
+                    .foregroundStyle(.secondary)
                 }
-                .foregroundStyle(.secondary)
+                if onApproved == nil && error == nil {
+                    // Opened later from Home: the sheet's Cancel is not there.
+                    Button("Cancel Pairing", role: .destructive) { isCancelling = true }
+                        .buttonStyle(.bordered)
+                        .padding(.top, 8)
+                }
             }
-            Spacer()
+            .padding()
+            .frame(maxWidth: .infinity)
         }
-        .padding()
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .navigationTitle(worker.host)
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
         .task(id: attempt) { await wait() }
-    }
-
-    /// Digits one by one, so VoiceOver reads "1 2 3 4 5 6" and not a number.
-    private var spokenCode: String {
-        (worker.pendingVerificationCode ?? "").map(String.init).joined(separator: " ")
+        .confirmationDialog("Cancel this pairing?", isPresented: $isCancelling, titleVisibility: .visible) {
+            Button("Cancel Pairing", role: .destructive) {
+                Task { try? await model.remove(worker, revoke: false) }
+            }
+        } message: {
+            Text("The key is deleted. Cancel the pairing in the terminal too.")
+        }
     }
 
     private func wait() async {
+        #if DEBUG
+        if worker.url == DemoWorker.url { return }
+        #endif
         guard let deviceID = worker.deviceID, let tag = worker.keyTag else { return }
         let env = model.env
         let client = AdminClient(baseURL: worker.url, transport: env.transport,
@@ -371,6 +420,27 @@ struct PendingApprovalView: View {
         } catch {
             self.error = ErrorText.message(for: error)
         }
+    }
+}
+
+/// The 6 digits, large, in two groups of three, the way the CLI prints them.
+struct VerificationCodeView: View {
+    let code: String
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(Array(code.enumerated()), id: \.offset) { index, digit in
+                if index == 3 { Spacer().frame(width: 12) }
+                Text(String(digit))
+                    .font(.system(size: 44, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .frame(width: 48, height: 64)
+                    .background(.quaternary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+        }
+        .minimumScaleFactor(0.5)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Verification code \(code.map(String.init).joined(separator: " "))"))
     }
 }
 

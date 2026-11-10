@@ -38,12 +38,20 @@ final class WorkerSession {
 
     private(set) var apps: [AppEntry] = []
     private(set) var appsState: AppsState = .idle
+    /// The app the screens show, when the Worker has more than one. `nil` means the first.
+    var selectedApp: String?
     /// Bumped after a ban or unban, so open lists reload.
     private(set) var changeCount = 0
 
     private let fallbackApps: [String]
 
     var canModify: Bool { role?.canModify ?? true }
+
+    /// The app on screen: the chosen one if it still exists, else the first.
+    var currentApp: AppEntry? {
+        apps.first { $0.name == selectedApp } ?? apps.first
+    }
+    var hasSeveralApps: Bool { apps.count > 1 }
     /// The device list and its events: admin devices and the admin token (DEVICE-PAIRING.md
     /// section 4). Revoking itself is open to any device, through "Remove This Worker".
     var canManageDevices: Bool { role == nil || role == .admin }

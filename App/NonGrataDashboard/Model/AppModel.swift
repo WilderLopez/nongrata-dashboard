@@ -4,39 +4,65 @@ import Foundation
 import NonGrataAdminKit
 import Observation
 
-/// Which Worker the sidebar shows: a paired one, or the demo.
+/// Which Worker the app shows: a paired one, or the demo.
 enum WorkerRef: Hashable {
     case paired(UUID)
     case demo
 }
 
-/// What the middle column selects for one Worker.
-enum Route: Hashable {
-    case overview(app: String)
-    case bans(app: String)
-    case lookup(app: String)
-    case checks(app: String)
-    case log(app: String)
-    case devices
-    case worker
+/// The top-level screens. On iPhone, Home is the root and the others are pushed; on iPad and
+/// Mac they are the sidebar.
+enum Pane: Hashable, CaseIterable {
+    case home, bans, activity, settings
+
+    /// The pushed screen that shows the same thing on iPhone.
+    var destination: Destination? {
+        switch self {
+        case .home: nil
+        case .bans: .bans
+        case .activity: .activity
+        case .settings: .settings
+        }
+    }
 }
 
-/// The app's state: the paired Workers, the selection, and one session per open Worker.
+/// Screens pushed on top of a section.
+enum Destination: Hashable {
+    case bans
+    case activity
+    case settings
+    /// One device, by its support code.
+    case device(ref: String)
+    /// Look up, ban or unban one identifier.
+    case identifier
+    /// The devices paired with the Worker and their history.
+    case devices
+    /// The Workers paired with this device.
+    case workers
+}
+
+/// The app's state: the paired Workers, which one is shown, navigation, and one session per
+/// open Worker.
 @MainActor
 @Observable
 final class AppModel {
     private(set) var workers: [PairedWorker] = []
     var selectedWorker: WorkerRef? {
-        didSet { if oldValue != selectedWorker { route = nil } }
+        didSet { if oldValue != selectedWorker { path = [] } }
     }
-    var route: Route?
+    var section: Pane = .home
+    var path: [Destination] = []
     private(set) var isDemoActive = false
     var isAddingWorker = false
-    /// A pairing link that arrived by URL, waiting for the Add Worker sheet.
+    /// A pairing link that arrived by URL, waiting for the pairing sheet.
     var incomingLink: String?
     var storageError: String?
     /// A one-off message for the user (for example, a pairing that was rejected).
     var notice: String?
+    #if DEBUG
+    /// `-NonGrataDemoPairing YES`: opens the pairing sheet at the verification step, for screenshots.
+    var demoPairing: PairedWorker?
+    #endif
 
     @ObservationIgnored let env: AppEnvironment
     @ObservationIgnored private var sessions: [WorkerRef: WorkerSession] = [:]
@@ -50,21 +76,41 @@ final class AppModel {
         if defaults.bool(forKey: "NonGrataDemo") {
             startDemo()
             switch defaults.string(forKey: "NonGrataDemoSection") {
-            case "bans": route = .bans(app: "myapp")
-            case "checks": route = .checks(app: "myapp")
-            case "lookup": route = .lookup(app: "myapp")
-            case "log": route = .log(app: "myapp")
-            case "devices": route = .devices
-            case "overview": route = .overview(app: "myapp")
+            case "bans": open(.bans, pushing: .bans)
+            case "activity", "checks", "log": open(.activity, pushing: .activity)
+            case "settings": open(.settings, pushing: .settings)
+            case "devices": open(.settings, pushing: .settings, .devices)
+            case "identifier", "lookup": path = [.identifier]
+            case "device":
+                // The sample data is deterministic, so a throwaway demo Worker knows a blocked ref.
+                if let ref = DemoWorker().sampleRef() { path = [.device(ref: ref)] }
             default: break
             }
         }
-        // `-NonGrataOpenLink nongrata://pair?…` opens Add Worker with that link, like the URL scheme.
+        if defaults.bool(forKey: "NonGrataDemoPairing") {
+            demoPairing = PairedWorker(url: DemoWorker.url,
+                                       credential: .device(deviceID: DemoWorker.deviceID, role: .admin, keyTag: "demo"),
+                                       addedAt: .now, pendingVerificationCode: "482913",
+                                       pendingUntil: .now.addingTimeInterval(9 * 60 + 40))
+            isAddingWorker = true
+        }
+        // `-NonGrataOpenLink nongrata://pair?…` opens pairing with that link, like the URL scheme.
         if let link = defaults.string(forKey: "NonGrataOpenLink") {
             incomingLink = link
             isAddingWorker = true
         }
         #endif
+    }
+
+    /// Opens a section: on iPad and Mac the sidebar selects it; on iPhone it is pushed on Home.
+    private func open(_ section: Pane, pushing destinations: Destination...) {
+        self.section = section
+        path = destinations
+    }
+
+    /// With a sidebar, the section itself is not pushed: drop it from a path seeded for iPhone.
+    func trimPathForSidebar() {
+        if let first = path.first, first == section.destination { path.removeFirst() }
     }
 
     func reload() {
@@ -74,10 +120,38 @@ final class AppModel {
         } catch {
             storageError = ErrorText.message(for: error)
         }
+        // Without a choice, show the only (or first) Worker: most people have one.
+        let isValid: Bool
+        switch selectedWorker {
+        case .paired(let id): isValid = worker(id) != nil
+        case .demo: isValid = isDemoActive
+        case nil: isValid = false
+        }
+        if !isValid {
+            selectedWorker = workers.first.map { .paired($0.id) } ?? (isDemoActive ? .demo : nil)
+        }
     }
 
     func worker(_ id: UUID) -> PairedWorker? {
         workers.first { $0.id == id }
+    }
+
+    /// The Worker on screen.
+    var currentWorker: PairedWorker? {
+        if case .paired(let id) = selectedWorker { return worker(id) }
+        return nil
+    }
+
+    /// Every Worker the user can switch to, the demo included while it is on.
+    var workerRefs: [WorkerRef] {
+        workers.map { .paired($0.id) } + (isDemoActive ? [.demo] : [])
+    }
+
+    func title(of ref: WorkerRef) -> String {
+        switch ref {
+        case .demo: String(localized: "Demo Worker")
+        case .paired(let id): worker(id)?.host ?? ""
+        }
     }
 
     /// One session per Worker, kept while the app runs so lists survive navigation.
@@ -96,6 +170,10 @@ final class AppModel {
         return session
     }
 
+    var currentSession: WorkerSession? {
+        selectedWorker.flatMap(session(for:))
+    }
+
     /// The key of this Worker stopped working (Face ID or Touch ID re-enrolled, or the key is
     /// gone): flag it, so the app explains it and offers to pair again.
     func keyLost(_ id: UUID) {
@@ -109,12 +187,16 @@ final class AppModel {
     func startDemo() {
         isDemoActive = true
         selectedWorker = .demo
+        section = .home
     }
 
     func endDemo() {
         sessions[.demo] = nil
         isDemoActive = false
-        if selectedWorker == .demo { selectedWorker = nil }
+        if selectedWorker == .demo {
+            selectedWorker = workers.first.map { .paired($0.id) }
+            section = .home
+        }
     }
 
     // MARK: Adding and removing
@@ -123,7 +205,10 @@ final class AppModel {
     func didSave(_ worker: PairedWorker, select: Bool = true) {
         sessions[.paired(worker.id)] = nil
         reload()
-        if select { selectedWorker = .paired(worker.id) }
+        if select {
+            selectedWorker = .paired(worker.id)
+            section = .home
+        }
     }
 
     /// Removes a Worker from this device. With `revoke`, first has this device revoke itself
@@ -142,7 +227,10 @@ final class AppModel {
         if let tag = worker.keyTag { try? env.keyStore.deleteKey(tag: tag) }
         try env.workerStore.remove(id: worker.id)
         sessions[ref] = nil
-        if selectedWorker == ref { selectedWorker = nil }
+        if selectedWorker == ref {
+            selectedWorker = nil
+            section = .home
+        }
         reload()
     }
 

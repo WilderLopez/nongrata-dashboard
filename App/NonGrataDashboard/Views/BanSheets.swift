@@ -3,72 +3,79 @@
 import NonGrataAdminKit
 import SwiftUI
 
+/// What the Ban sheet starts with. `identifier` may be empty: then the form is blank.
 struct BanTarget: Identifiable, Hashable {
     var kind: IdentifierKind
-    var hash: String
-    var id: String { hash }
+    var identifier: IdentifierInput?
+    var id: String { "\(kind.rawValue):\(String(describing: identifier))" }
 }
 
+/// What the Unban sheet unbans: one identifier of the current app.
 struct UnbanTarget: Identifiable, Hashable {
-    var ref: String?
-    var kind: IdentifierKind?
-    var hash: String?
-    var id: String { ref ?? hash ?? "" }
+    var kind: IdentifierKind
+    var identifier: IdentifierInput
+    var id: String { "\(kind.rawValue):\(String(describing: identifier))" }
 }
 
 /// Ban one identifier: confirmation, then Face ID or Touch ID (asked by the key store).
 struct BanSheet: View {
     let session: WorkerSession
-    let app: String
     var target: BanTarget?
 
     @Environment(\.dismiss) private var dismiss
     @State private var kind: IdentifierKind = .idfv
     @State private var byHash = false
-    @State private var identifier = ""
+    @State private var text = ""
     @State private var note = ""
     @State private var isConfirming = false
     @State private var isWorking = false
     @State private var error: String?
 
+    private var app: String? { session.currentApp?.name }
+
     private var input: IdentifierInput? {
-        let text = identifier.trimmingCharacters(in: .whitespacesAndNewlines)
-        if byHash { return SupportCode.isHash(text.lowercased()) ? .hash(text.lowercased()) : nil }
-        return text.isEmpty ? nil : .value(text)
+        let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if byHash { return SupportCode.isHash(value.lowercased()) ? .hash(value.lowercased()) : nil }
+        return value.isEmpty ? nil : .value(value)
     }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    Picker("Kind", selection: $kind) {
+                    Picker("Type", selection: $kind) {
                         ForEach(IdentifierKind.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
                     }
-                    Toggle("I have the hash, not the value", isOn: $byHash)
-                    TextField(byHash ? "Hash" : "Value", text: $identifier, axis: .vertical)
+                    TextField(byHash ? "Hash" : "Value", text: $text, axis: .vertical)
                         .font(.system(.body, design: .monospaced))
+                        .lineLimit(1...4)
                         .autocorrectionDisabled()
                         #if os(iOS)
                         .textInputAutocapitalization(.never)
                         #endif
+                    Toggle("I have the hash, not the value", isOn: $byHash)
                 } footer: {
                     if byHash {
-                        Text("64 lowercase hexadecimal characters.")
+                        Text("The 64-character hash, as it appears in the ban list or the Worker’s logs.")
                     } else {
-                        Text("The Worker hashes the value with this app’s prefix and keeps only the hash.")
+                        Text(kind.explanation) + Text(verbatim: " ") + Text("The Worker hashes the value and never stores it.")
                     }
                 }
-                Section("Note") {
-                    TextField("Why (optional, at most 500 characters)", text: $note, axis: .vertical)
+                Section {
+                    TextField("Why? For example: chargeback fraud", text: $note, axis: .vertical)
                         .lineLimit(2...5)
                         .onChange(of: note) { if note.count > 500 { note = String(note.prefix(500)) } }
+                } header: {
+                    Text("Note")
+                } footer: {
+                    Text("Optional. Only administrators see it.")
                 }
                 if let error {
                     Section { ErrorBanner(message: error) }
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle("Ban in \(app)")
+            .navigationTitle(app.map { String(localized: "Ban in \($0)") } ?? String(localized: "Ban"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -81,28 +88,38 @@ struct BanSheet: View {
                         ProgressView()
                     } else {
                         Button("Ban") { isConfirming = true }
-                            .disabled(input == nil)
+                            .disabled(input == nil || app == nil)
                     }
                 }
             }
-            .confirmationDialog("Ban this identifier in \(app)?", isPresented: $isConfirming, titleVisibility: .visible) {
+            .confirmationDialog("Ban this identifier?", isPresented: $isConfirming, titleVisibility: .visible) {
                 Button("Ban", role: .destructive) { Task { await ban() } }
             } message: {
-                Text("Devices that carry it are blocked on their next check, and the ban spreads to their other identifiers. You will be asked to confirm with Face ID, Touch ID or your passcode.")
+                Text("Devices that carry it are blocked the next time they open the app, and the ban spreads to their other identifiers. You will confirm with Face ID, Touch ID or your passcode.")
             }
             .interactiveDismissDisabled(isWorking)
         }
+        #if os(macOS)
+        .frame(minWidth: 460, minHeight: 420)
+        #endif
         .onAppear {
-            if let target {
-                kind = target.kind
+            guard let target else { return }
+            kind = target.kind
+            switch target.identifier {
+            case .hash(let hash)?:
                 byHash = true
-                identifier = target.hash
+                text = hash
+            case .value(let value)?:
+                byHash = false
+                text = value
+            case nil:
+                break
             }
         }
     }
 
     private func ban() async {
-        guard let input else { return }
+        guard let input, let app else { return }
         isWorking = true
         defer { isWorking = false }
         do {
@@ -117,80 +134,30 @@ struct BanSheet: View {
     }
 }
 
-/// Unban a device by its support code (complete unban on its next check), or one identifier.
+/// Unban one identifier (a device by its support code is unbanned from its own screen).
 struct UnbanSheet: View {
     let session: WorkerSession
-    let app: String
-    var target: UnbanTarget?
-
-    private enum Mode: Hashable { case device, identifier }
+    let target: UnbanTarget
 
     @Environment(\.dismiss) private var dismiss
-    @State private var mode: Mode = .device
-    @State private var refText = ""
-    @State private var kind: IdentifierKind = .idfv
-    @State private var byHash = false
-    @State private var identifier = ""
     @State private var isConfirming = false
     @State private var isWorking = false
     @State private var error: String?
     @State private var result: String?
 
-    private var request: UnbanRequest? {
-        switch mode {
-        case .device:
-            guard let ref = SupportCode.normalize(refText) else { return nil }
-            return UnbanRequest(app: app, ref: ref)
-        case .identifier:
-            let text = identifier.trimmingCharacters(in: .whitespacesAndNewlines)
-            let input: IdentifierInput?
-            if byHash {
-                input = SupportCode.isHash(text.lowercased()) ? .hash(text.lowercased()) : nil
-            } else {
-                input = text.isEmpty ? nil : .value(text)
-            }
-            guard let input else { return nil }
-            return UnbanRequest(app: app, kind: kind, identifier: input)
-        }
-    }
+    private var app: String? { session.currentApp?.name }
 
     var body: some View {
         NavigationStack {
             Form {
-                Picker("Unban", selection: $mode) {
-                    Text("A device").tag(Mode.device)
-                    Text("One identifier").tag(Mode.identifier)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-
-                switch mode {
-                case .device:
-                    Section {
-                        TextField("Support code", text: $refText, prompt: Text("7F3A9C21"))
-                            .font(.system(.title3, design: .monospaced))
-                            .autocorrectionDisabled()
-                            #if os(iOS)
-                            .textInputAutocapitalization(.characters)
-                            #endif
-                    } footer: {
-                        Text("On its next check the device is fully unbanned: its DeviceCheck bit is cleared and every identifier it carries is removed from the list.")
+                Section {
+                    LabeledContent("Type") { Label(target.kind.title, systemImage: target.kind.symbol) }
+                    switch target.identifier {
+                    case .hash(let hash): LabeledContent("Hash") { CodeText(text: hash) }
+                    case .value(let value): LabeledContent("Value") { CodeText(text: value) }
                     }
-                case .identifier:
-                    Section {
-                        Picker("Kind", selection: $kind) {
-                            ForEach(IdentifierKind.allCases) { Text($0.title).tag($0) }
-                        }
-                        Toggle("I have the hash, not the value", isOn: $byHash)
-                        TextField(byHash ? "Hash" : "Value", text: $identifier, axis: .vertical)
-                            .font(.system(.body, design: .monospaced))
-                            .autocorrectionDisabled()
-                            #if os(iOS)
-                            .textInputAutocapitalization(.never)
-                            #endif
-                    } footer: {
-                        Text("Removes only this hash, for example the iCloud account of two people who share one.")
-                    }
+                } footer: {
+                    Text("Removes only this identifier from the list. Other identifiers of the same device stay banned; to free a whole device, unban it by its support code.")
                 }
                 if let error {
                     Section { ErrorBanner(message: error) }
@@ -200,7 +167,7 @@ struct UnbanSheet: View {
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle("Unban in \(app)")
+            .navigationTitle(app.map { String(localized: "Unban in \($0)") } ?? String(localized: "Unban"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -214,46 +181,33 @@ struct UnbanSheet: View {
                             ProgressView()
                         } else {
                             Button("Unban") { isConfirming = true }
-                                .disabled(request == nil)
+                                .disabled(app == nil)
                         }
                     }
                 }
             }
-            .confirmationDialog("Unban in \(app)?", isPresented: $isConfirming, titleVisibility: .visible) {
+            .confirmationDialog("Unban this identifier?", isPresented: $isConfirming, titleVisibility: .visible) {
                 Button("Unban") { Task { await unban() } }
             } message: {
-                Text("You will be asked to confirm with Face ID, Touch ID or your passcode.")
+                Text("You will confirm with Face ID, Touch ID or your passcode.")
             }
             .interactiveDismissDisabled(isWorking)
         }
-        .onAppear {
-            guard let target else { return }
-            if let ref = target.ref {
-                mode = .device
-                refText = ref
-            } else if let hash = target.hash {
-                mode = .identifier
-                kind = target.kind ?? .idfv
-                byHash = true
-                identifier = hash
-            }
-        }
+        #if os(macOS)
+        .frame(minWidth: 460, minHeight: 320)
+        #endif
     }
 
     private func unban() async {
-        guard let request else { return }
+        guard let app else { return }
         isWorking = true
         defer { isWorking = false }
         do {
-            let response = try await session.client.unban(request)
+            let response = try await session.client.unban(UnbanRequest(app: app, kind: target.kind, identifier: target.identifier))
             session.noteChange()
-            if response.unbanScheduled == true {
-                result = String(localized: "Unban scheduled. It completes on the device’s next check.")
-            } else if response.removed == true {
-                result = String(localized: "Removed from the list.")
-            } else {
-                result = String(localized: "That hash was not in the list.")
-            }
+            result = response.removed == true
+                ? String(localized: "Removed from the ban list.")
+                : String(localized: "It was not on the ban list.")
             error = nil
         } catch is CancellationError {
         } catch {

@@ -22,7 +22,7 @@ struct NonGrataDashboardApp: App {
         .defaultSize(width: 1100, height: 720)
         .commands {
             CommandGroup(after: .newItem) {
-                Button("Add Worker…") { model.isAddingWorker = true }
+                Button("Connect a Worker…") { model.isAddingWorker = true }
                     .keyboardShortcut("n", modifiers: [.command, .shift])
             }
         }

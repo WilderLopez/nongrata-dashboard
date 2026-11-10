@@ -90,6 +90,157 @@ enum ErrorText {
     }
 }
 
+// MARK: - Layout
+
+private struct UsesSidebarKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// `true` on iPad in a wide window and on the Mac, where Bans, Activity and Settings are in
+    /// the sidebar instead of pushed on Home.
+    var usesSidebar: Bool {
+        get { self[UsesSidebarKey.self] }
+        set { self[UsesSidebarKey.self] = newValue }
+    }
+}
+
+/// A row that opens a top-level section: pushed on iPhone, selected in the sidebar elsewhere.
+struct SectionLink<Label: View>: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.usesSidebar) private var usesSidebar
+    let section: Pane
+    let destination: Destination
+    @ViewBuilder let label: () -> Label
+
+    var body: some View {
+        if usesSidebar {
+            Button {
+                model.section = section
+            } label: {
+                HStack {
+                    label()
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        } else {
+            NavigationLink(value: destination, label: label)
+        }
+    }
+}
+
+// MARK: - Vocabulary
+
+extension IdentifierKind {
+    /// The name people see. The raw kind stays in parentheses only where it helps match logs.
+    var title: LocalizedStringKey {
+        switch self {
+        case .idfv: "Device (idfv)"
+        case .install: "Install"
+        case .icloud: "iCloud account"
+        case .user: "User ID"
+        case .androidID: "Android ID"
+        }
+    }
+
+    var explanation: LocalizedStringKey {
+        switch self {
+        case .idfv: "Apple’s identifier for vendor: the same for all your apps on that device."
+        case .install: "The ID NonGrata creates on first launch. It survives reinstalling the app."
+        case .icloud: "The iCloud account’s record ID. A ban on it follows the person to their other devices."
+        case .user: "An account ID from your own backend."
+        case .androidID: "The Android device ID, for a future Android SDK."
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .idfv: "iphone"
+        case .install: "app.badge"
+        case .icloud: "icloud"
+        case .user: "person"
+        case .androidID: "candybarphone"
+        }
+    }
+}
+
+extension BanReason {
+    var title: LocalizedStringKey {
+        switch self {
+        case .manual: "Manual"
+        case .propagated: "Automatic"
+        }
+    }
+
+    var explanation: LocalizedStringKey {
+        switch self {
+        case .manual: "Added by an administrator."
+        case .propagated: "Added by the Worker because a blocked device carried this identifier."
+        }
+    }
+}
+
+extension DeviceRole {
+    var title: LocalizedStringKey {
+        switch self {
+        case .read: "Read only"
+        case .admin: "Admin"
+        }
+    }
+
+    var explanation: LocalizedStringKey {
+        switch self {
+        case .read: "Can look, but not change anything."
+        case .admin: "Can ban, unban and manage paired devices."
+        }
+    }
+}
+
+extension DevicePlatform {
+    var symbol: String {
+        switch self {
+        case .ios: "iphone"
+        case .ipados: "ipad"
+        case .macos: "laptopcomputer"
+        case .other: "desktopcomputer"
+        }
+    }
+}
+
+/// What the app was doing when it checked, in plain words.
+enum CheckIntent {
+    static func title(_ raw: String?) -> Text? {
+        guard let raw, !raw.isEmpty else { return nil }
+        switch raw {
+        case "launch": return Text("app launch")
+        case "foreground": return Text("returning to the app")
+        case "login": return Text("signing in")
+        case "signup": return Text("signing up")
+        default: return Text(verbatim: raw)
+        }
+    }
+}
+
+/// Who did something, from a log entry's `actor`.
+enum ActorText {
+    static func describe(_ entry: LogEntry, ownDeviceID: String?, name: (String?) -> String? = { _ in nil }) -> String? {
+        guard let actor = entry.actor else { return nil }
+        if actor == "token" { return String(localized: "From the terminal") }
+        guard let id = entry.actorDeviceID else { return nil }
+        if id == ownDeviceID { return String(localized: "From this device") }
+        if let name = name(id) { return String(localized: "From \(name)") }
+        return String(localized: "From another device")
+    }
+}
+
+// MARK: - Shared views
+
 /// A message with an optional retry button, for a failed load.
 struct ErrorBanner: View {
     let message: String
@@ -109,7 +260,7 @@ struct ErrorBanner: View {
     }
 }
 
-/// The footer of an infinite list: a spinner, an error with retry, or "end of list".
+/// The footer of an infinite list: a spinner, an error with retry, or nothing.
 struct PaginationFooter<Item: Sendable & Decodable & Identifiable>: View {
     let paginator: Paginator<Item>
 
@@ -126,11 +277,6 @@ struct PaginationFooter<Item: Sendable & Decodable & Identifiable>: View {
                 ErrorBanner(message: ErrorText.message(for: error)) {
                     Task { await paginator.loadNext() }
                 }
-            } else if !paginator.hasMore, !paginator.items.isEmpty {
-                Text("End of list")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity)
             }
         }
         .listRowSeparator(.hidden)
@@ -151,54 +297,15 @@ struct CodeText: View {
     }
 }
 
-extension IdentifierKind {
-    var title: LocalizedStringKey {
-        switch self {
-        case .idfv: "Vendor ID (idfv)"
-        case .install: "Install ID"
-        case .icloud: "iCloud account"
-        case .user: "User ID"
-        case .androidID: "Android ID"
-        }
-    }
+/// A support code, the way the suspended screen shows it.
+struct SupportCodeText: View {
+    let ref: String
+    var font: Font = .system(.body, design: .monospaced).weight(.medium)
 
-    var symbol: String {
-        switch self {
-        case .idfv: "iphone"
-        case .install: "app.badge"
-        case .icloud: "icloud"
-        case .user: "person"
-        case .androidID: "candybarphone"
-        }
-    }
-}
-
-extension BanReason {
-    var title: LocalizedStringKey {
-        switch self {
-        case .manual: "Manual"
-        case .propagated: "Propagated"
-        }
-    }
-}
-
-extension DeviceRole {
-    var title: LocalizedStringKey {
-        switch self {
-        case .read: "Read only"
-        case .admin: "Admin"
-        }
-    }
-}
-
-extension DevicePlatform {
-    var symbol: String {
-        switch self {
-        case .ios: "iphone"
-        case .ipados: "ipad"
-        case .macos: "laptopcomputer"
-        case .other: "desktopcomputer"
-        }
+    var body: some View {
+        Text(ref)
+            .font(font)
+            .accessibilityLabel(Text("Support code \(ref.map(String.init).joined(separator: " "))"))
     }
 }
 
@@ -226,6 +333,88 @@ struct WhenText: View {
             .font(.caption)
             .foregroundStyle(.secondary)
             .accessibilityLabel(Text(date, format: .dateTime))
+    }
+}
+
+/// One check, in plain words: Blocked or Allowed, what the app was doing, and when. With
+/// `showsRef`, the device's support code too.
+struct CheckRow: View {
+    let check: Check
+    var showsRef = true
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Image(systemName: check.blocked ? "nosign" : "checkmark.circle")
+                .foregroundStyle(check.blocked ? .red : .green)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                headline
+                if showsRef, let ref = check.ref {
+                    SupportCodeText(ref: ref, font: .system(.subheadline, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                }
+                if check.blocked, let why = reason {
+                    why.font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Spacer()
+            WhenText(date: check.createdAt)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// "Blocked · app launch", as one text so it wraps naturally in any language.
+    private var headline: Text {
+        let verdict = Text(check.blocked ? "Blocked" : "Allowed").fontWeight(.medium)
+        guard let intent = CheckIntent.title(check.intent) else { return verdict }
+        return verdict + Text(verbatim: " · ").foregroundStyle(.secondary) + intent.foregroundStyle(.secondary)
+    }
+
+    /// Why it was blocked, for the curious: the list, Apple's flag, or both.
+    private var reason: Text? {
+        switch (check.matched, check.bit0 == true) {
+        case (true, true): Text("On the ban list and flagged at Apple")
+        case (true, false): Text("On the ban list")
+        case (false, true): Text("Flagged at Apple (DeviceCheck)")
+        case (false, false): nil
+        }
+    }
+}
+
+/// A step of the pairing flow: "Step 2 of 3" and what to do.
+struct StepHeader: View {
+    let step: Int
+    let total: Int
+    let title: LocalizedStringKey
+    var centered = false
+
+    var body: some View {
+        VStack(alignment: centered ? .center : .leading, spacing: 4) {
+            Text("Step \(step) of \(total)")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.tint)
+                .textCase(.uppercase)
+            Text(title)
+                .font(.title3.weight(.semibold))
+        }
+        .frame(maxWidth: .infinity, alignment: centered ? .center : .leading)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A full-width prominent button inside a grouped list, without the row chrome.
+struct ProminentRowButton<Label: View>: View {
+    let action: () -> Void
+    @ViewBuilder let label: () -> Label
+
+    var body: some View {
+        Button(action: action) {
+            label().frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.borderedProminent)
+        .controlSize(.large)
+        .listRowInsets(EdgeInsets())
+        .listRowBackground(Color.clear)
     }
 }
 
