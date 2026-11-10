@@ -32,6 +32,7 @@ targets:
         CFBundleDevelopmentRegion: en
         LSApplicationCategoryType: public.app-category.developer-tools
         NSCameraUsageDescription: The camera scans the pairing QR code that the NonGrata command line shows.
+        NSFaceIDUsageDescription: Face ID protects the key that signs your requests to your Worker.
         # Only HTTPS through URLSession and signatures for authentication: exempt from export compliance.
         ITSAppUsesNonExemptEncryption: false
         # Lets the debug-only admin token reach `wrangler dev` on this machine. Pairing itself is HTTPS only.

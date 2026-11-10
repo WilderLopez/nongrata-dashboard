@@ -34,6 +34,23 @@
           }
         }
       }
+    },
+    "NSFaceIDUsageDescription": {
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Face ID protects the key that signs your requests to your Worker."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID protege la clave que firma tus peticiones a tu Worker."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
