@@ -1,0 +1,131 @@
+// Copyright (c) 2026 Wilder Lopez. MIT License.
+
+import Foundation
+
+/// A Worker this device can administer.
+public struct PairedWorker: Codable, Sendable, Hashable, Identifiable {
+    public enum Credential: Codable, Sendable, Hashable {
+        /// A paired device: requests are signed with the key `keyTag` in the key store.
+        case device(deviceID: String, role: DeviceRole, keyTag: String)
+        /// DEBUG builds only: the Worker's `ADMIN_TOKEN`, kept in its own Keychain item.
+        case adminToken
+    }
+
+    public var id: UUID
+    /// The Worker's origin, `https://host[:port]`.
+    public var url: URL
+    public var credential: Credential
+    public var addedAt: Date
+    /// While the admin has not approved the pairing: the code both sides show. `nil` once active.
+    public var pendingVerificationCode: String?
+    /// When the claim stops being approvable (10 minutes after the claim, at the latest).
+    public var pendingUntil: Date?
+
+    public init(id: UUID = UUID(), url: URL, credential: Credential, addedAt: Date,
+                pendingVerificationCode: String? = nil, pendingUntil: Date? = nil) {
+        self.id = id
+        self.url = url
+        self.credential = credential
+        self.addedAt = addedAt
+        self.pendingVerificationCode = pendingVerificationCode
+        self.pendingUntil = pendingUntil
+    }
+
+    /// The host (with port if not default), what the app shows as the Worker's name.
+    public var host: String {
+        guard let host = url.host() else { return url.absoluteString }
+        if let port = url.port, port != 443 { return "\(host):\(port)" }
+        return host
+    }
+
+    public var isPending: Bool { pendingVerificationCode != nil }
+
+    /// `nil` for the admin token, which can do everything.
+    public var role: DeviceRole? {
+        if case .device(_, let role, _) = credential { return role }
+        return nil
+    }
+
+    public var canModify: Bool { role?.canModify ?? true }
+
+    public var deviceID: String? {
+        if case .device(let id, _, _) = credential { return id }
+        return nil
+    }
+
+    public var keyTag: String? {
+        if case .device(_, _, let tag) = credential { return tag }
+        return nil
+    }
+}
+
+/// The list of paired Workers, behind a protocol so tests use memory.
+@MainActor
+public protocol PairedWorkerStore: AnyObject {
+    func all() throws(SecretStorageError) -> [PairedWorker]
+    /// Inserts, or replaces the one with the same `id`.
+    func save(_ worker: PairedWorker) throws(SecretStorageError)
+    func remove(id: UUID) throws(SecretStorageError)
+    #if DEBUG
+    func adminToken(for id: UUID) throws(SecretStorageError) -> String?
+    func setAdminToken(_ token: String, for id: UUID) throws(SecretStorageError)
+    #endif
+}
+
+/// Keeps the list as one JSON item in a `SecretStorage` (the Keychain in the app), so it is
+/// updated atomically and never leaves this device.
+@MainActor
+public final class SecretStoragePairedWorkerStore: PairedWorkerStore {
+    private let storage: any SecretStorage
+    private static let listKey = "paired-workers.v1"
+
+    public init(storage: any SecretStorage) {
+        self.storage = storage
+    }
+
+    public func all() throws(SecretStorageError) -> [PairedWorker] {
+        guard let data = try storage.data(forKey: Self.listKey) else { return [] }
+        do {
+            return try JSONDecoder().decode([PairedWorker].self, from: data)
+        } catch {
+            throw .corrupt
+        }
+    }
+
+    public func save(_ worker: PairedWorker) throws(SecretStorageError) {
+        var list = try all()
+        if let index = list.firstIndex(where: { $0.id == worker.id }) {
+            list[index] = worker
+        } else {
+            list.append(worker)
+        }
+        try write(list)
+    }
+
+    public func remove(id: UUID) throws(SecretStorageError) {
+        try write(try all().filter { $0.id != id })
+        try storage.removeData(forKey: Self.tokenKey(id))
+    }
+
+    #if DEBUG
+    public func adminToken(for id: UUID) throws(SecretStorageError) -> String? {
+        try storage.data(forKey: Self.tokenKey(id)).flatMap { String(data: $0, encoding: .utf8) }
+    }
+
+    public func setAdminToken(_ token: String, for id: UUID) throws(SecretStorageError) {
+        try storage.set(Data(token.utf8), forKey: Self.tokenKey(id))
+    }
+    #endif
+
+    private func write(_ list: [PairedWorker]) throws(SecretStorageError) {
+        let data: Data
+        do {
+            data = try JSONEncoder().encode(list)
+        } catch {
+            throw .corrupt
+        }
+        try storage.set(data, forKey: Self.listKey)
+    }
+
+    private static func tokenKey(_ id: UUID) -> String { "admin-token.\(id.uuidString)" }
+}

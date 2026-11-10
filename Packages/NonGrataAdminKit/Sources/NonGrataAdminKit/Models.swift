@@ -1,0 +1,606 @@
+// Copyright (c) 2026 Wilder Lopez. MIT License.
+
+import Foundation
+
+// The admin API's JSON, as in `docs/admin-api.yaml` of NonGrata, plus the device routes of
+// `docs/DEVICE-PAIRING.md` (draft). Timestamps are Unix milliseconds on the wire and `Date` here.
+
+/// The kind of identifier a hash was made from.
+public enum IdentifierKind: String, Codable, CaseIterable, Sendable, Identifiable {
+    case idfv, install, icloud, user
+    case androidID = "android_id"
+
+    public var id: String { rawValue }
+}
+
+/// Why a hash is in the list.
+public enum BanReason: String, Codable, CaseIterable, Sendable, Identifiable {
+    /// Banned through the admin API.
+    case manual
+    /// Added by the Worker when a blocked device carried it.
+    case propagated
+
+    public var id: String { rawValue }
+}
+
+/// What a paired device may do (DEVICE-PAIRING.md section 4).
+public enum DeviceRole: String, Codable, CaseIterable, Sendable {
+    case read, admin
+
+    public var canModify: Bool { self == .admin }
+}
+
+public enum DeviceStatus: String, Codable, Sendable {
+    case pending, active
+}
+
+/// The `platform` of a claim. Unknown values from the Worker are kept as `.other`.
+public enum DevicePlatform: String, Codable, Sendable {
+    case ios, ipados, macos, other
+
+    public init(from decoder: any Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        self = DevicePlatform(rawValue: raw) ?? .other
+    }
+}
+
+/// A support code: the 8 uppercase hex characters the blocked app shows.
+public enum SupportCode {
+    /// Uppercases and trims; `nil` unless it is exactly 8 hex characters.
+    public static func normalize(_ input: String) -> String? {
+        let code = input.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard code.utf8.count == 8, code.utf8.allSatisfy(isUppercaseHex) else { return nil }
+        return code
+    }
+
+    /// `true` for a 64-character lowercase hex SHA-256.
+    public static func isHash(_ input: String) -> Bool {
+        input.utf8.count == 64 && input.utf8.allSatisfy(isLowerHex)
+    }
+
+    private static func isUppercaseHex(_ b: UInt8) -> Bool {
+        (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(b) || (UInt8(ascii: "A")...UInt8(ascii: "F")).contains(b)
+    }
+
+    private static func isLowerHex(_ b: UInt8) -> Bool {
+        (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(b) || (UInt8(ascii: "a")...UInt8(ascii: "f")).contains(b)
+    }
+}
+
+// MARK: - Wire helpers
+
+/// A `0` / `1` integer flag, as `blocked`, `matched` and `bit0` come.
+struct WireFlag: Codable {
+    var value: Bool
+
+    init(from decoder: any Decoder) throws {
+        let int = try decoder.singleValueContainer().decode(Int.self)
+        guard int == 0 || int == 1 else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "flag is not 0 or 1"))
+        }
+        value = int == 1
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var c = encoder.singleValueContainer()
+        try c.encode(value ? 1 : 0)
+    }
+}
+
+extension Date {
+    init(milliseconds: Int64) {
+        self.init(timeIntervalSince1970: TimeInterval(milliseconds) / 1000)
+    }
+
+    var milliseconds: Int64 { Int64((timeIntervalSince1970 * 1000).rounded()) }
+}
+
+extension KeyedDecodingContainer {
+    func millis(_ key: Key) throws -> Date {
+        Date(milliseconds: try decode(Int64.self, forKey: key))
+    }
+
+    func millisIfPresent(_ key: Key) throws -> Date? {
+        try decodeIfPresent(Int64.self, forKey: key).map(Date.init(milliseconds:))
+    }
+
+    func flag(_ key: Key) throws -> Bool {
+        try decode(WireFlag.self, forKey: key).value
+    }
+
+    func optionalFlag(_ key: Key) throws -> Bool? {
+        try decodeIfPresent(WireFlag.self, forKey: key)?.value
+    }
+}
+
+extension KeyedEncodingContainer {
+    mutating func encodeMillis(_ date: Date, forKey key: Key) throws {
+        try encode(date.milliseconds, forKey: key)
+    }
+
+    mutating func encodeMillisIfPresent(_ date: Date?, forKey key: Key) throws {
+        try encode(date?.milliseconds, forKey: key)
+    }
+}
+
+// MARK: - Listings
+
+/// One page of a listing. `nextCursor` is `nil` on the last page.
+public struct Page<Item: Sendable & Decodable>: Sendable, Decodable {
+    public var app: String
+    public var items: [Item]
+    public var nextCursor: String?
+
+    public init(app: String, items: [Item], nextCursor: String?) {
+        self.app = app
+        self.items = items
+        self.nextCursor = nextCursor
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case app, items
+        case nextCursor = "next_cursor"
+    }
+}
+
+public struct Ban: Codable, Sendable, Hashable, Identifiable {
+    public var hash: String
+    public var kind: IdentifierKind
+    public var reason: BanReason
+    public var note: String?
+    public var createdAt: Date
+
+    public var id: String { hash }
+
+    public init(hash: String, kind: IdentifierKind, reason: BanReason, note: String?, createdAt: Date) {
+        self.hash = hash
+        self.kind = kind
+        self.reason = reason
+        self.note = note
+        self.createdAt = createdAt
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case hash, kind, reason, note
+        case createdAt = "created_at"
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        hash = try c.decode(String.self, forKey: .hash)
+        kind = try c.decode(IdentifierKind.self, forKey: .kind)
+        reason = try c.decode(BanReason.self, forKey: .reason)
+        note = try c.decodeIfPresent(String.self, forKey: .note)
+        createdAt = try c.millis(.createdAt)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(hash, forKey: .hash)
+        try c.encode(kind, forKey: .kind)
+        try c.encode(reason, forKey: .reason)
+        try c.encode(note, forKey: .note)
+        try c.encodeMillis(createdAt, forKey: .createdAt)
+    }
+}
+
+/// One row of `check_log`. In observation mode `blocked` is what would have been blocked.
+public struct Check: Codable, Sendable, Hashable, Identifiable {
+    /// The support code. Absent in the checks of a `lookup` by ref (they are all that ref's).
+    public var ref: String?
+    public var blocked: Bool
+    public var matched: Bool
+    /// `nil` when Apple was not asked or did not answer.
+    public var bit0: Bool?
+    public var intent: String?
+    public var createdAt: Date
+
+    /// Not unique on the server (no row id is returned), but unique enough for a list.
+    public var id: String { "\(ref ?? "-")-\(createdAt.milliseconds)-\(blocked)-\(matched)-\(String(describing: bit0))-\(intent ?? "")" }
+
+    public init(ref: String?, blocked: Bool, matched: Bool, bit0: Bool?, intent: String?, createdAt: Date) {
+        self.ref = ref
+        self.blocked = blocked
+        self.matched = matched
+        self.bit0 = bit0
+        self.intent = intent
+        self.createdAt = createdAt
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case ref, blocked, matched, bit0, intent
+        case createdAt = "created_at"
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        ref = try c.decodeIfPresent(String.self, forKey: .ref)
+        blocked = try c.flag(.blocked)
+        matched = try c.flag(.matched)
+        bit0 = try c.optionalFlag(.bit0)
+        intent = try c.decodeIfPresent(String.self, forKey: .intent)
+        createdAt = try c.millis(.createdAt)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encodeIfPresent(ref, forKey: .ref)
+        try c.encode(WireFlag(value: blocked), forKey: .blocked)
+        try c.encode(WireFlag(value: matched), forKey: .matched)
+        try c.encode(bit0.map(WireFlag.init(value:)), forKey: .bit0)
+        try c.encode(intent, forKey: .intent)
+        try c.encodeMillis(createdAt, forKey: .createdAt)
+    }
+}
+
+extension WireFlag {
+    init(value: Bool) { self.value = value }
+}
+
+/// An admin action. New Workers add `pair` and `revoke` (DEVICE-PAIRING.md section 4).
+public enum LogAction: Codable, Sendable, Hashable {
+    case ban, unban, pair, revoke
+    case other(String)
+
+    public var rawValue: String {
+        switch self {
+        case .ban: "ban"
+        case .unban: "unban"
+        case .pair: "pair"
+        case .revoke: "revoke"
+        case .other(let raw): raw
+        }
+    }
+
+    public init(rawValue: String) {
+        switch rawValue {
+        case "ban": self = .ban
+        case "unban": self = .unban
+        case "pair": self = .pair
+        case "revoke": self = .revoke
+        default: self = .other(rawValue)
+        }
+    }
+
+    public init(from decoder: any Decoder) throws {
+        self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.singleValueContainer()
+        try c.encode(rawValue)
+    }
+}
+
+public struct LogEntry: Codable, Sendable, Hashable, Identifiable {
+    public var action: LogAction
+    public var kind: IdentifierKind?
+    public var hash: String?
+    public var ref: String?
+    public var note: String?
+    /// `token` or `device:<device_id>`; absent on Workers without pairing and on older rows.
+    public var actor: String?
+    public var createdAt: Date
+
+    public var id: String { "\(createdAt.milliseconds)-\(action.rawValue)-\(hash ?? "")-\(ref ?? "")-\(actor ?? "")" }
+
+    public init(action: LogAction, kind: IdentifierKind?, hash: String?, ref: String?, note: String?, actor: String? = nil, createdAt: Date) {
+        self.action = action
+        self.kind = kind
+        self.hash = hash
+        self.ref = ref
+        self.note = note
+        self.actor = actor
+        self.createdAt = createdAt
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case action, kind, hash, ref, note, actor
+        case createdAt = "created_at"
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        action = try c.decode(LogAction.self, forKey: .action)
+        kind = try c.decodeIfPresent(IdentifierKind.self, forKey: .kind)
+        hash = try c.decodeIfPresent(String.self, forKey: .hash)
+        ref = try c.decodeIfPresent(String.self, forKey: .ref)
+        note = try c.decodeIfPresent(String.self, forKey: .note)
+        actor = try c.decodeIfPresent(String.self, forKey: .actor)
+        createdAt = try c.millis(.createdAt)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(action, forKey: .action)
+        try c.encode(kind, forKey: .kind)
+        try c.encode(hash, forKey: .hash)
+        try c.encode(ref, forKey: .ref)
+        try c.encode(note, forKey: .note)
+        try c.encodeIfPresent(actor, forKey: .actor)
+        try c.encodeMillis(createdAt, forKey: .createdAt)
+    }
+}
+
+// MARK: - Actions
+
+/// What identifies a hash in `ban`, `unban` and `lookup`: the raw value (hashed by the Worker
+/// and not kept) or the hash itself.
+public enum IdentifierInput: Sendable, Hashable {
+    case value(String)
+    case hash(String)
+}
+
+public struct BanRequest: Encodable, Sendable, Hashable {
+    public var app: String
+    public var kind: IdentifierKind
+    public var identifier: IdentifierInput
+    public var note: String?
+
+    public init(app: String, kind: IdentifierKind, identifier: IdentifierInput, note: String? = nil) {
+        self.app = app
+        self.kind = kind
+        self.identifier = identifier
+        self.note = note
+    }
+
+    enum CodingKeys: String, CodingKey { case app, kind, value, hash, note }
+
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(app, forKey: .app)
+        try c.encode(kind, forKey: .kind)
+        switch identifier {
+        case .value(let v): try c.encode(v, forKey: .value)
+        case .hash(let h): try c.encode(h, forKey: .hash)
+        }
+        if let note, !note.isEmpty { try c.encode(note, forKey: .note) }
+    }
+}
+
+public struct BanResponse: Decodable, Sendable, Hashable {
+    public var app: String
+    public var kind: IdentifierKind
+    public var hash: String
+}
+
+/// A `ref` (full unban of a device on its next check), an identifier, or both.
+public struct UnbanRequest: Encodable, Sendable, Hashable {
+    public var app: String
+    public var ref: String?
+    /// Sent only together with `identifier`.
+    public var kind: IdentifierKind?
+    public var identifier: IdentifierInput?
+
+    public init(app: String, ref: String? = nil, kind: IdentifierKind? = nil, identifier: IdentifierInput? = nil) {
+        self.app = app
+        self.ref = ref
+        self.kind = kind
+        self.identifier = identifier
+    }
+
+    enum CodingKeys: String, CodingKey { case app, ref, kind, value, hash }
+
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(app, forKey: .app)
+        try c.encodeIfPresent(ref, forKey: .ref)
+        if let kind, let identifier {
+            try c.encode(kind, forKey: .kind)
+            switch identifier {
+            case .value(let v): try c.encode(v, forKey: .value)
+            case .hash(let h): try c.encode(h, forKey: .hash)
+            }
+        }
+    }
+}
+
+public struct UnbanResponse: Decodable, Sendable, Hashable {
+    public var app: String
+    public var hash: String?
+    public var removed: Bool?
+    public var ref: String?
+    public var unbanScheduled: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case app, hash, removed, ref
+        case unbanScheduled = "unban_scheduled"
+    }
+}
+
+// MARK: - Lookup
+
+public struct RefLookup: Decodable, Sendable, Hashable {
+    public struct Unban: Decodable, Sendable, Hashable {
+        public var createdAt: Date
+        /// `nil` while the device has not checked in since.
+        public var consumedAt: Date?
+
+        enum CodingKeys: String, CodingKey {
+            case createdAt = "created_at"
+            case consumedAt = "consumed_at"
+        }
+
+        public init(createdAt: Date, consumedAt: Date?) {
+            self.createdAt = createdAt
+            self.consumedAt = consumedAt
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            createdAt = try c.millis(.createdAt)
+            consumedAt = try c.millisIfPresent(.consumedAt)
+        }
+    }
+
+    public var app: String
+    public var ref: String
+    public var unban: Unban?
+    public var checks: [Check]
+}
+
+public struct HashLookup: Decodable, Sendable, Hashable {
+    public var app: String
+    public var hash: String
+    /// `nil` when the hash is not banned.
+    public var banned: Ban?
+}
+
+// MARK: - Device routes (DEVICE-PAIRING.md, draft)
+
+/// `GET /v1/admin/me`.
+public struct DeviceInfo: Codable, Sendable, Hashable {
+    public var deviceID: String
+    public var name: String
+    public var platform: DevicePlatform
+    public var role: DeviceRole
+    public var status: DeviceStatus
+    public var createdAt: Date
+
+    public init(deviceID: String, name: String, platform: DevicePlatform, role: DeviceRole, status: DeviceStatus, createdAt: Date) {
+        self.deviceID = deviceID
+        self.name = name
+        self.platform = platform
+        self.role = role
+        self.status = status
+        self.createdAt = createdAt
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case deviceID = "device_id"
+        case name, platform, role, status
+        case createdAt = "created_at"
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        deviceID = try c.decode(String.self, forKey: .deviceID)
+        name = try c.decode(String.self, forKey: .name)
+        platform = try c.decode(DevicePlatform.self, forKey: .platform)
+        role = try c.decode(DeviceRole.self, forKey: .role)
+        status = try c.decode(DeviceStatus.self, forKey: .status)
+        createdAt = try c.millis(.createdAt)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(deviceID, forKey: .deviceID)
+        try c.encode(name, forKey: .name)
+        try c.encode(platform, forKey: .platform)
+        try c.encode(role, forKey: .role)
+        try c.encode(status, forKey: .status)
+        try c.encodeMillis(createdAt, forKey: .createdAt)
+    }
+}
+
+/// One entry of `GET /v1/admin/apps`.
+public struct AppSummary: Codable, Sendable, Hashable, Identifiable {
+    public var app: String
+    /// `false`: observation mode, the Worker answers `ok` and only records what it would block.
+    public var enforce: Bool
+    /// Whether the Worker has the Apple DeviceCheck key for this app.
+    public var devicecheck: Bool
+
+    public var id: String { app }
+
+    public init(app: String, enforce: Bool, devicecheck: Bool) {
+        self.app = app
+        self.enforce = enforce
+        self.devicecheck = devicecheck
+    }
+}
+
+struct AppsResponse: Codable, Sendable {
+    var apps: [AppSummary]
+}
+
+/// One entry of `GET /v1/admin/devices`. Never includes the public key.
+public struct AdminDevice: Codable, Sendable, Hashable, Identifiable {
+    public var deviceID: String
+    public var name: String
+    public var platform: DevicePlatform
+    public var role: DeviceRole
+    public var status: DeviceStatus
+    public var createdAt: Date
+    public var lastUsedAt: Date?
+    public var revokedAt: Date?
+
+    public var id: String { deviceID }
+    public var isRevoked: Bool { revokedAt != nil }
+
+    public init(deviceID: String, name: String, platform: DevicePlatform, role: DeviceRole, status: DeviceStatus,
+                createdAt: Date, lastUsedAt: Date?, revokedAt: Date?) {
+        self.deviceID = deviceID
+        self.name = name
+        self.platform = platform
+        self.role = role
+        self.status = status
+        self.createdAt = createdAt
+        self.lastUsedAt = lastUsedAt
+        self.revokedAt = revokedAt
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case deviceID = "device_id"
+        case name, platform, role, status
+        case createdAt = "created_at"
+        case lastUsedAt = "last_used_at"
+        case revokedAt = "revoked_at"
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        deviceID = try c.decode(String.self, forKey: .deviceID)
+        name = try c.decode(String.self, forKey: .name)
+        platform = try c.decode(DevicePlatform.self, forKey: .platform)
+        role = try c.decode(DeviceRole.self, forKey: .role)
+        status = try c.decode(DeviceStatus.self, forKey: .status)
+        createdAt = try c.millis(.createdAt)
+        lastUsedAt = try c.millisIfPresent(.lastUsedAt)
+        revokedAt = try c.millisIfPresent(.revokedAt)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(deviceID, forKey: .deviceID)
+        try c.encode(name, forKey: .name)
+        try c.encode(platform, forKey: .platform)
+        try c.encode(role, forKey: .role)
+        try c.encode(status, forKey: .status)
+        try c.encodeMillis(createdAt, forKey: .createdAt)
+        try c.encodeMillisIfPresent(lastUsedAt, forKey: .lastUsedAt)
+        try c.encodeMillisIfPresent(revokedAt, forKey: .revokedAt)
+    }
+}
+
+struct DevicesResponse: Codable, Sendable {
+    var devices: [AdminDevice]
+}
+
+/// `POST /v1/pair/claim` body (DEVICE-PAIRING.md section 2.2).
+struct PairingClaimRequest: Encodable, Sendable, Equatable {
+    var id: String
+    var secret: String
+    var publicKey: String
+    var name: String
+    var platform: DevicePlatform
+    var proof: String
+
+    enum CodingKeys: String, CodingKey {
+        case id, secret, name, platform, proof
+        case publicKey = "public_key"
+    }
+}
+
+/// `POST /v1/pair/claim` answer.
+public struct PairingClaimResponse: Decodable, Sendable, Hashable {
+    public var deviceID: String
+    public var role: DeviceRole
+    public var verificationCode: String
+
+    enum CodingKeys: String, CodingKey {
+        case deviceID = "device_id"
+        case role
+        case verificationCode = "verification_code"
+    }
+}

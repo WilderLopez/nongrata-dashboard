@@ -1,0 +1,21 @@
+# Generated Xcode project (run `make generate` or `xcodegen generate` in App/)
+*.xcodeproj/
+*.xcworkspace/
+!Packages/**/*.xcworkspace/
+
+# Builds
+build/
+.build/
+.swiftpm/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+
+# Local signing values: Team ID and bundle ID
+App/Config/Local.xcconfig
+
+# Private local files: forbidden terms and notes for coding sessions
+.public-terms
+CLAUDE.md
+
+.DS_Store
