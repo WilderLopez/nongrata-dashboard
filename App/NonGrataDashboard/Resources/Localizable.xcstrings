@@ -1,0 +1,2101 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "%@ If you remove it anyway, revoke it later from the terminal with pnpm ng devices revoke.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ Si lo quitas de todos modos, revócalo después desde el terminal con pnpm ng devices revoke."
+          }
+        }
+      }
+    },
+    "64 lowercase hexadecimal characters.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "64 caracteres hexadecimales en minúscula."
+          }
+        }
+      }
+    },
+    "7F3A9C21": {
+      "shouldTranslate": false
+    },
+    "A device": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un dispositivo"
+          }
+        }
+      }
+    },
+    "A new key is created in this device’s Secure Enclave. You will be asked to confirm with Face ID, Touch ID or your passcode.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se crea una clave nueva en el Secure Enclave de este dispositivo. Se te pedirá confirmar con Face ID, Touch ID o tu código."
+          }
+        }
+      }
+    },
+    "A raw value is hashed by the Worker and never stored.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El Worker calcula el hash del valor y nunca lo guarda."
+          }
+        }
+      }
+    },
+    "About This Worker": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acerca de este Worker"
+          }
+        }
+      }
+    },
+    "Add": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir"
+          }
+        }
+      }
+    },
+    "Add Worker": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir Worker"
+          }
+        }
+      }
+    },
+    "Add Worker…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir Worker…"
+          }
+        }
+      }
+    },
+    "Address": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dirección"
+          }
+        }
+      }
+    },
+    "Admin": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Administración"
+          }
+        }
+      }
+    },
+    "Admin Log": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registro de acciones"
+          }
+        }
+      }
+    },
+    "Admin Token": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Token de administración"
+          }
+        }
+      }
+    },
+    "Admin token": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Token de administración"
+          }
+        }
+      }
+    },
+    "Admin token (debug builds only)": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Token de administración (solo en compilaciones de depuración)"
+          }
+        }
+      }
+    },
+    "Admin token (debug)": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Token de administración (depuración)"
+          }
+        }
+      }
+    },
+    "All kinds": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos los tipos"
+          }
+        }
+      }
+    },
+    "All reasons": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos los motivos"
+          }
+        }
+      }
+    },
+    "Allowed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitido"
+          }
+        }
+      }
+    },
+    "Android ID": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ID de Android"
+          }
+        }
+      }
+    },
+    "Apps": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apps"
+          }
+        }
+      }
+    },
+    "Authentication was cancelled or failed.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La autenticación se canceló o falló."
+          }
+        }
+      }
+    },
+    "Ban": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Banear"
+          }
+        }
+      }
+    },
+    "Ban in %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Banear en %@"
+          }
+        }
+      }
+    },
+    "Ban this identifier in %@?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Banear este identificador en %@?"
+          }
+        }
+      }
+    },
+    "Banned": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baneado"
+          }
+        }
+      }
+    },
+    "Bans": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baneos"
+          }
+        }
+      }
+    },
+    "Ban…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Banear…"
+          }
+        }
+      }
+    },
+    "Blocked": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bloqueado"
+          }
+        }
+      }
+    },
+    "Blocked devices see the suspended screen.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los dispositivos bloqueados ven la pantalla de suspensión."
+          }
+        }
+      }
+    },
+    "Blocked only": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo bloqueadas"
+          }
+        }
+      }
+    },
+    "Blocking": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bloqueando"
+          }
+        }
+      }
+    },
+    "By %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por %@"
+          }
+        }
+      }
+    },
+    "By the admin token": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por el token de administración"
+          }
+        }
+      }
+    },
+    "Cancel": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelar"
+          }
+        }
+      }
+    },
+    "Cancelled.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelado."
+          }
+        }
+      }
+    },
+    "Cannot Use This Worker": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se puede usar este Worker"
+          }
+        }
+      }
+    },
+    "Check that the terminal shows the same code, then approve it there. Never approve a code you did not expect.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comprueba que el terminal muestra el mismo código y apruébalo allí. Nunca apruebes un código que no esperabas."
+          }
+        }
+      }
+    },
+    "Checks": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comprobaciones"
+          }
+        }
+      }
+    },
+    "Choose a Section": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige una sección"
+          }
+        }
+      }
+    },
+    "Choose a Worker": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige un Worker"
+          }
+        }
+      }
+    },
+    "Completed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Completado"
+          }
+        }
+      }
+    },
+    "Configuration": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configuración"
+          }
+        }
+      }
+    },
+    "Configured": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configurado"
+          }
+        }
+      }
+    },
+    "Confirm pairing this device with the Worker.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirma el emparejamiento de este dispositivo con el Worker."
+          }
+        }
+      }
+    },
+    "Confirm this change to your ban list.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirma este cambio en tu lista de baneos."
+          }
+        }
+      }
+    },
+    "Connect With Admin Token…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectar con token de administración…"
+          }
+        }
+      }
+    },
+    "Continue": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continuar"
+          }
+        }
+      }
+    },
+    "Continue only if this is your Worker’s address. A link that points somewhere else could show you fake data.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continúa solo si esta es la dirección de tu Worker. Un enlace que apunte a otro sitio podría mostrarte datos falsos."
+          }
+        }
+      }
+    },
+    "Copy Hash": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar hash"
+          }
+        }
+      }
+    },
+    "Copy Support Code": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar código de soporte"
+          }
+        }
+      }
+    },
+    "Could Not Revoke This Device": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo revocar este dispositivo"
+          }
+        }
+      }
+    },
+    "Could not reach the Worker. %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo contactar con el Worker. %@"
+          }
+        }
+      }
+    },
+    "Could not read the Keychain. Unlock the device and try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo leer el llavero. Desbloquea el dispositivo y vuelve a intentarlo."
+          }
+        }
+      }
+    },
+    "Credential": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Credencial"
+          }
+        }
+      }
+    },
+    "Debug builds only": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo en compilaciones de depuración"
+          }
+        }
+      }
+    },
+    "Debug builds only. The token can ban and unban anyone in this Worker. Prefer pairing.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo en compilaciones de depuración. El token puede banear y desbanear a cualquiera en este Worker. Mejor empareja el dispositivo."
+          }
+        }
+      }
+    },
+    "Demo": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demo"
+          }
+        }
+      }
+    },
+    "Demo Worker": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Worker de demostración"
+          }
+        }
+      }
+    },
+    "Demo mode: sample data kept in memory. Nothing is sent anywhere.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modo demo: datos de ejemplo en memoria. No se envía nada a ningún sitio."
+          }
+        }
+      }
+    },
+    "Device ID": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ID del dispositivo"
+          }
+        }
+      }
+    },
+    "Device paired": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dispositivo emparejado"
+          }
+        }
+      }
+    },
+    "Device revoked": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dispositivo revocado"
+          }
+        }
+      }
+    },
+    "DeviceCheck": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DeviceCheck"
+          }
+        }
+      }
+    },
+    "DeviceCheck bit clear": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bit de DeviceCheck a 0"
+          }
+        }
+      }
+    },
+    "DeviceCheck bit set": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bit de DeviceCheck a 1"
+          }
+        }
+      }
+    },
+    "Devices": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dispositivos"
+          }
+        }
+      }
+    },
+    "Devices that carry it are blocked on their next check, and the ban spreads to their other identifiers. You will be asked to confirm with Face ID, Touch ID or your passcode.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los dispositivos que lo lleven se bloquean en su próxima comprobación, y el baneo se extiende a sus otros identificadores. Se te pedirá confirmar con Face ID, Touch ID o tu código."
+          }
+        }
+      }
+    },
+    "Done": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hecho"
+          }
+        }
+      }
+    },
+    "End Demo": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salir de la demo"
+          }
+        }
+      }
+    },
+    "End of list": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fin de la lista"
+          }
+        }
+      }
+    },
+    "Enter an HTTPS address (or http://localhost for wrangler dev).": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe una dirección HTTPS (o http://localhost para wrangler dev)."
+          }
+        }
+      }
+    },
+    "Enter the admin token.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe el token de administración."
+          }
+        }
+      }
+    },
+    "Filter": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filtrar"
+          }
+        }
+      }
+    },
+    "Hash": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hash"
+          }
+        }
+      }
+    },
+    "Hash prefix or note": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inicio del hash o nota"
+          }
+        }
+      }
+    },
+    "I have the hash, not the value": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tengo el hash, no el valor"
+          }
+        }
+      }
+    },
+    "Identifier": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Identificador"
+          }
+        }
+      }
+    },
+    "In observation mode these devices were let in; this is what would have been blocked.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En modo observación estos dispositivos pudieron entrar; es lo que se habría bloqueado."
+          }
+        }
+      }
+    },
+    "Install ID": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ID de instalación"
+          }
+        }
+      }
+    },
+    "Key error: %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Error de la clave: %@"
+          }
+        }
+      }
+    },
+    "Kind": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tipo"
+          }
+        }
+      }
+    },
+    "Last checks": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Últimas comprobaciones"
+          }
+        }
+      }
+    },
+    "Last used": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Último uso"
+          }
+        }
+      }
+    },
+    "Loading apps…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cargando apps…"
+          }
+        }
+      }
+    },
+    "Loading more": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cargando más"
+          }
+        }
+      }
+    },
+    "Look Up": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar"
+          }
+        }
+      }
+    },
+    "Look up by": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar por"
+          }
+        }
+      }
+    },
+    "Manual": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manual"
+          }
+        }
+      }
+    },
+    "Matched the list": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coincidió con la lista"
+          }
+        }
+      }
+    },
+    "Mode": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modo"
+          }
+        }
+      }
+    },
+    "Name": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nombre"
+          }
+        }
+      }
+    },
+    "No Admin Actions": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin acciones"
+          }
+        }
+      }
+    },
+    "No Bans": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin baneos"
+          }
+        }
+      }
+    },
+    "No Checks": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin comprobaciones"
+          }
+        }
+      }
+    },
+    "No Worker Selected": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ningún Worker seleccionado"
+          }
+        }
+      }
+    },
+    "No Workers": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin Workers"
+          }
+        }
+      }
+    },
+    "No Workers Yet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no hay Workers"
+          }
+        }
+      }
+    },
+    "No blocked checks in the last 30 days.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninguna comprobación bloqueada en los últimos 30 días."
+          }
+        }
+      }
+    },
+    "No unban scheduled.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay ningún desbaneo programado."
+          }
+        }
+      }
+    },
+    "NonGrata": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NonGrata"
+          }
+        }
+      }
+    },
+    "Not banned": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No baneado"
+          }
+        }
+      }
+    },
+    "Not configured": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin configurar"
+          }
+        }
+      }
+    },
+    "Note": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nota"
+          }
+        }
+      }
+    },
+    "Nothing matches these filters.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada coincide con estos filtros."
+          }
+        }
+      }
+    },
+    "Observation": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Observación"
+          }
+        }
+      }
+    },
+    "On its next check the device is fully unbanned: its DeviceCheck bit is cleared and every identifier it carries is removed from the list.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En su próxima comprobación el dispositivo queda desbaneado del todo: se pone a 0 su bit de DeviceCheck y se quitan de la lista todos los identificadores que lleve."
+          }
+        }
+      }
+    },
+    "On your computer, run:": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En tu ordenador, ejecuta:"
+          }
+        }
+      }
+    },
+    "One identifier": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un identificador"
+          }
+        }
+      }
+    },
+    "Overview": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resumen"
+          }
+        }
+      }
+    },
+    "Pair This Device": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Emparejar este dispositivo"
+          }
+        }
+      }
+    },
+    "Pair this device with your NonGrata Worker to ban, unban and inspect devices. Run pnpm ng pair on your computer to get a pairing code.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empareja este dispositivo con tu Worker de NonGrata para banear, desbanear y consultar dispositivos. Ejecuta pnpm ng pair en tu ordenador para obtener un código de emparejamiento."
+          }
+        }
+      }
+    },
+    "Paired": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Emparejado"
+          }
+        }
+      }
+    },
+    "Pairing link": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enlace de emparejamiento"
+          }
+        }
+      }
+    },
+    "Pairing needs a NonGrata Worker version that supports it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El emparejamiento necesita una versión del Worker de NonGrata que lo admita."
+          }
+        }
+      }
+    },
+    "Pairing with %@…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Emparejando con %@…"
+          }
+        }
+      }
+    },
+    "Pending": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pendiente"
+          }
+        }
+      }
+    },
+    "Pick an app and a section.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige una app y una sección."
+          }
+        }
+      }
+    },
+    "Point the camera at the QR code that pnpm ng pair shows.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apunta la cámara al código QR que muestra pnpm ng pair."
+          }
+        }
+      }
+    },
+    "Propagated": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Propagado"
+          }
+        }
+      }
+    },
+    "Read only": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo lectura"
+          }
+        }
+      }
+    },
+    "Reason": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Motivo"
+          }
+        }
+      }
+    },
+    "Recent blocked checks": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comprobaciones bloqueadas recientes"
+          }
+        }
+      }
+    },
+    "Remove": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar"
+          }
+        }
+      }
+    },
+    "Remove %@?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Quitar %@?"
+          }
+        }
+      }
+    },
+    "Remove From This Device Only": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar solo de este dispositivo"
+          }
+        }
+      }
+    },
+    "Remove This Worker…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar este Worker…"
+          }
+        }
+      }
+    },
+    "Removed from the list.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitado de la lista."
+          }
+        }
+      }
+    },
+    "Removes only this hash, for example the iCloud account of two people who share one.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quita solo este hash, por ejemplo la cuenta de iCloud de dos personas que la comparten."
+          }
+        }
+      }
+    },
+    "Removing revokes this device in the Worker and deletes its key from the Secure Enclave.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al quitarlo se revoca este dispositivo en el Worker y se borra su clave del Secure Enclave."
+          }
+        }
+      }
+    },
+    "Result": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resultado"
+          }
+        }
+      }
+    },
+    "Revocation is permanent. To use that device again, pair it again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La revocación es permanente. Para volver a usar ese dispositivo, emparéjalo de nuevo."
+          }
+        }
+      }
+    },
+    "Revoke": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revocar"
+          }
+        }
+      }
+    },
+    "Revoke %@?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Revocar %@?"
+          }
+        }
+      }
+    },
+    "Revoked": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revocado"
+          }
+        }
+      }
+    },
+    "Revoke…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revocar…"
+          }
+        }
+      }
+    },
+    "Role": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rol"
+          }
+        }
+      }
+    },
+    "Sample data, nothing is sent": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datos de ejemplo, no se envía nada"
+          }
+        }
+      }
+    },
+    "Save": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar"
+          }
+        }
+      }
+    },
+    "Scan Pairing Code": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escanear código de emparejamiento"
+          }
+        }
+      }
+    },
+    "Scan QR Code": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escanear código QR"
+          }
+        }
+      }
+    },
+    "Scheduled": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Programado"
+          }
+        }
+      }
+    },
+    "Select a Worker in the sidebar.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selecciona un Worker en la barra lateral."
+          }
+        }
+      }
+    },
+    "Since": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desde"
+          }
+        }
+      }
+    },
+    "Since a date": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desde una fecha"
+          }
+        }
+      }
+    },
+    "Support code": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Código de soporte"
+          }
+        }
+      }
+    },
+    "That hash was not in the list.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ese hash no estaba en la lista."
+          }
+        }
+      }
+    },
+    "The 8-character code the app shows on its suspended screen.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El código de 8 caracteres que la app muestra en su pantalla de suspensión."
+          }
+        }
+      }
+    },
+    "The Worker did not accept this device. It may have been revoked, or the pairing was not approved.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El Worker no aceptó este dispositivo. Puede que se haya revocado o que el emparejamiento no se aprobara."
+          }
+        }
+      }
+    },
+    "The Worker had a problem (%lld). Try again in a moment.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El Worker tuvo un problema (%lld). Vuelve a intentarlo en un momento."
+          }
+        }
+      }
+    },
+    "The Worker had a problem (%lld): %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El Worker tuvo un problema (%lld): %@"
+          }
+        }
+      }
+    },
+    "The Worker hashes the value with this app’s prefix and keeps only the hash.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El Worker calcula el hash del valor con el prefijo de esta app y guarda solo el hash."
+          }
+        }
+      }
+    },
+    "The Worker keeps checks for 30 days. In observation mode, Blocked means it would have been blocked.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El Worker guarda las comprobaciones 30 días. En modo observación, Bloqueado significa que se habría bloqueado."
+          }
+        }
+      }
+    },
+    "The Worker lets every device in and only records what it would block.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El Worker deja entrar a todos los dispositivos y solo registra lo que bloquearía."
+          }
+        }
+      }
+    },
+    "The Worker reported a different verification code than this device computed. Cancel this pairing in the terminal and start again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El Worker indicó un código de verificación distinto del que calculó este dispositivo. Cancela este emparejamiento en el terminal y empieza de nuevo."
+          }
+        }
+      }
+    },
+    "The Worker’s answer could not be understood.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo entender la respuesta del Worker."
+          }
+        }
+      }
+    },
+    "The admin token for this Worker is missing.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falta el token de administración de este Worker."
+          }
+        }
+      }
+    },
+    "The device is unbanned on its next check.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El dispositivo se desbanea en su próxima comprobación."
+          }
+        }
+      }
+    },
+    "The pairing expired before it was approved. Create a new one with pnpm ng pair.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El emparejamiento caducó antes de aprobarse. Crea otro con pnpm ng pair."
+          }
+        }
+      }
+    },
+    "The pairing was cancelled or expired before it was approved.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El emparejamiento se canceló o caducó antes de aprobarse."
+          }
+        }
+      }
+    },
+    "Then scan the QR code it shows, or paste the link under it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Después escanea el código QR que muestra o pega el enlace que aparece debajo."
+          }
+        }
+      }
+    },
+    "This Worker does not support that. It may need a newer version of NonGrata.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este Worker no admite eso. Puede que necesite una versión más reciente de NonGrata."
+          }
+        }
+      }
+    },
+    "This Worker has no apps configured.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este Worker no tiene apps configuradas."
+          }
+        }
+      }
+    },
+    "This Worker was added with an admin token, which only debug builds support. Remove it and pair this device instead.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este Worker se añadió con un token de administración, que solo admiten las compilaciones de depuración. Quítalo y empareja este dispositivo."
+          }
+        }
+      }
+    },
+    "This device": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este dispositivo"
+          }
+        }
+      }
+    },
+    "This device can now administer %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este dispositivo ya puede administrar %@."
+          }
+        }
+      }
+    },
+    "This device has no Secure Enclave, so it cannot keep a pairing key.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este dispositivo no tiene Secure Enclave, así que no puede guardar una clave de emparejamiento."
+          }
+        }
+      }
+    },
+    "This device has not checked in during the last 30 days.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este dispositivo no se ha comprobado en los últimos 30 días."
+          }
+        }
+      }
+    },
+    "This device’s clock is %lld minutes away from the Worker’s. Turn on Set Automatically in the date and time settings, then try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El reloj de este dispositivo difiere %lld minutos del del Worker. Activa Ajustar automáticamente en los ajustes de fecha y hora y vuelve a intentarlo."
+          }
+        }
+      }
+    },
+    "This device’s key for the Worker is missing. Remove the Worker and pair it again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falta la clave de este dispositivo para el Worker. Quita el Worker y vuelve a emparejarlo."
+          }
+        }
+      }
+    },
+    "This device’s role does not allow that.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El rol de este dispositivo no lo permite."
+          }
+        }
+      }
+    },
+    "This is not a valid NonGrata pairing link.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este no es un enlace de emparejamiento de NonGrata válido."
+          }
+        }
+      }
+    },
+    "This is the device you are using. It will stop working with this Worker at once, and pairing it again needs the terminal.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es el dispositivo que estás usando. Dejará de funcionar con este Worker en el acto, y volver a emparejarlo requiere el terminal."
+          }
+        }
+      }
+    },
+    "This link does not point to a valid HTTPS Worker address.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este enlace no apunta a una dirección HTTPS de Worker válida."
+          }
+        }
+      }
+    },
+    "This pairing link is no longer valid: it expired, was already used, or was cancelled. Create a new one with pnpm ng pair.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este enlace de emparejamiento ya no es válido: caducó, ya se usó o se canceló. Crea otro con pnpm ng pair."
+          }
+        }
+      }
+    },
+    "This pairing link needs a newer version of the app.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este enlace de emparejamiento necesita una versión más reciente de la app."
+          }
+        }
+      }
+    },
+    "Too many attempts. Wait a minute and try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demasiados intentos. Espera un minuto y vuelve a intentarlo."
+          }
+        }
+      }
+    },
+    "Try Again": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reintentar"
+          }
+        }
+      }
+    },
+    "Try the Demo": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Probar la demo"
+          }
+        }
+      }
+    },
+    "Unban": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desbanear"
+          }
+        }
+      }
+    },
+    "Unban This Device…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desbanear este dispositivo…"
+          }
+        }
+      }
+    },
+    "Unban in %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desbanear en %@"
+          }
+        }
+      }
+    },
+    "Unban in %@?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Desbanear en %@?"
+          }
+        }
+      }
+    },
+    "Unban scheduled. It completes on the device’s next check.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desbaneo programado. Se completa en la próxima comprobación del dispositivo."
+          }
+        }
+      }
+    },
+    "Unban…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desbanear…"
+          }
+        }
+      }
+    },
+    "Unexpected answer from the Worker (%lld).": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Respuesta inesperada del Worker (%lld)."
+          }
+        }
+      }
+    },
+    "Unknown": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desconocido"
+          }
+        }
+      }
+    },
+    "Unlock NonGrata Dashboard to read your Workers.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desbloquea NonGrata Dashboard para consultar tus Workers."
+          }
+        }
+      }
+    },
+    "Use Another Link": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar otro enlace"
+          }
+        }
+      }
+    },
+    "Used only if the Worker cannot list its apps (versions before pairing).": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo se usa si el Worker no puede listar sus apps (versiones anteriores al emparejamiento)."
+          }
+        }
+      }
+    },
+    "User ID": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ID de usuario"
+          }
+        }
+      }
+    },
+    "Value": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Valor"
+          }
+        }
+      }
+    },
+    "Vendor ID (idfv)": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ID de proveedor (idfv)"
+          }
+        }
+      }
+    },
+    "Verification code": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Código de verificación"
+          }
+        }
+      }
+    },
+    "Verification code %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Código de verificación %@"
+          }
+        }
+      }
+    },
+    "Waiting for approval": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esperando aprobación"
+          }
+        }
+      }
+    },
+    "Waiting for approval…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esperando aprobación…"
+          }
+        }
+      }
+    },
+    "Why (optional, at most 500 characters)": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Motivo (opcional, 500 caracteres como máximo)"
+          }
+        }
+      }
+    },
+    "Worker": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Worker"
+          }
+        }
+      }
+    },
+    "Worker address %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dirección del Worker %@"
+          }
+        }
+      }
+    },
+    "Workers": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Workers"
+          }
+        }
+      }
+    },
+    "You are pairing with": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vas a emparejar con"
+          }
+        }
+      }
+    },
+    "You will be asked to confirm with Face ID, Touch ID or your passcode.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se te pedirá confirmar con Face ID, Touch ID o tu código."
+          }
+        }
+      }
+    },
+    "foreground": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "primer plano"
+          }
+        }
+      }
+    },
+    "https://nongrata-myapp.example.workers.dev": {
+      "shouldTranslate": false
+    },
+    "iCloud account": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuenta de iCloud"
+          }
+        }
+      }
+    },
+    "launch": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "inicio"
+          }
+        }
+      }
+    },
+    "login": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "inicio de sesión"
+          }
+        }
+      }
+    },
+    "myapp, myapp-beta": {
+      "shouldTranslate": false
+    },
+    "nongrata://pair?…": {
+      "shouldTranslate": false
+    },
+    "pnpm ng pair app=<your app> role=admin": {
+      "shouldTranslate": false
+    },
+    "signup": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "registro"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

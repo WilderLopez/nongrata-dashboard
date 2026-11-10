@@ -20,15 +20,19 @@ public struct PairedWorker: Codable, Sendable, Hashable, Identifiable {
     public var pendingVerificationCode: String?
     /// When the claim stops being approvable (10 minutes after the claim, at the latest).
     public var pendingUntil: Date?
+    /// App names typed by hand, for a Worker without `GET /v1/admin/apps` (one that predates
+    /// pairing, reached with the DEBUG admin token).
+    public var knownApps: [String]?
 
     public init(id: UUID = UUID(), url: URL, credential: Credential, addedAt: Date,
-                pendingVerificationCode: String? = nil, pendingUntil: Date? = nil) {
+                pendingVerificationCode: String? = nil, pendingUntil: Date? = nil, knownApps: [String]? = nil) {
         self.id = id
         self.url = url
         self.credential = credential
         self.addedAt = addedAt
         self.pendingVerificationCode = pendingVerificationCode
         self.pendingUntil = pendingUntil
+        self.knownApps = knownApps
     }
 
     /// The host (with port if not default), what the app shows as the Worker's name.

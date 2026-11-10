@@ -1,0 +1,44 @@
+# NonGrata Dashboard. `make check` must stay green before every commit.
+.PHONY: check public test generate build build-ios build-macos icon clean
+
+PROJECT := App/NonGrataDashboard.xcodeproj
+SCHEME := NonGrataDashboard
+DERIVED := build/DerivedData
+
+# Without your Team ID (App/Config/Local.xcconfig, git ignores it) the app is built unsigned.
+ifeq ($(wildcard App/Config/Local.xcconfig),)
+SIGNING := CODE_SIGNING_ALLOWED=NO
+else
+SIGNING := -allowProvisioningUpdates
+endif
+
+XCODEBUILD := xcodebuild -project $(PROJECT) -scheme $(SCHEME) -derivedDataPath $(DERIVED) -quiet $(SIGNING)
+
+check: public test build
+
+# No private term (from the local, git-ignored .public-terms) in any file git would commit.
+public:
+	@scripts/check-public.sh
+
+test:
+	cd Packages/NonGrataAdminKit && swift test
+
+generate:
+	cd App && xcodegen generate --quiet
+
+build: build-ios build-macos
+
+build-ios: generate
+	$(XCODEBUILD) -destination 'generic/platform=iOS Simulator' build
+	@echo "Built for the iOS Simulator."
+
+build-macos: generate
+	$(XCODEBUILD) -destination 'generic/platform=macOS' build
+	@echo "Built for macOS."
+
+# Re-renders the app icon PNGs from App/Icon/AppIcon.svg (needs rsvg-convert).
+icon:
+	scripts/render-icon.sh
+
+clean:
+	rm -rf build Packages/NonGrataAdminKit/.build $(PROJECT)

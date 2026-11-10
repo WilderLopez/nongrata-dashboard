@@ -1,0 +1,9 @@
+// Defaults for NonGrata Dashboard. Override them in Local.xcconfig (git ignores it):
+//   cp Config/Local.example.xcconfig Config/Local.xcconfig
+DASHBOARD_BUNDLE_ID = com.example.nongrata-dashboard
+DASHBOARD_TEAM =
+// DEBUG builds only: the Worker address prefilled in "Connect with admin token". In xcconfig "//"
+// starts a comment, so write the scheme as https:/$()/ (see Local.example.xcconfig).
+DASHBOARD_DEBUG_WORKER_URL =
+
+#include? "Local.xcconfig"

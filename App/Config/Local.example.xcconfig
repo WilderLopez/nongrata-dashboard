@@ -1,0 +1,6 @@
+// Copy to Local.xcconfig (git ignores it) and fill in your values.
+DASHBOARD_TEAM = <YOUR_TEAM_ID>
+// A bundle ID your team can register, e.g. com.yourname.nongrata-dashboard.
+DASHBOARD_BUNDLE_ID = com.example.nongrata-dashboard
+// Optional, debug builds only: prefills the admin token form.
+DASHBOARD_DEBUG_WORKER_URL = https:/$()/nongrata-demo.<your-subdomain>.workers.dev
