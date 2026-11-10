@@ -22,7 +22,7 @@ struct AuthenticatorTests {
         let store = SoftwareKeyStore()
         let auth = try authenticator(store)
         let url = try #require(URL(string:
-            "https://NonGrata-MyApp.Example.Workers.dev/v1/admin/checks?since=1762704000000&app=myapp&blocked=1&note=a%20b+c&x=%7e&name=caf%c3%a9&b=2&b=1&empty&ref=7F3A9C21"))
+            "https://NonGrata-MyApp.Example.Workers.dev/v1/admin/checks?since=1762704000000&app=myapp&blocked=1&note=a%20b%2bc&x=%7e&name=caf%c3%a9&b=2&b=1&empty&ref=7F3A9C21"))
         let signed = try await auth.authenticate(
             HTTPRequest(method: .get, url: url, headers: ["Authorization": "Bearer stale"]), use: .read
         )

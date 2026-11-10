@@ -51,12 +51,12 @@ public struct PairingLink: Sendable, Equatable, CustomStringConvertible, CustomD
         let known: Set<String> = ["v", "url", "id", "secret", "role"]
         for pair in query.split(separator: "&", omittingEmptySubsequences: true) {
             let parts = pair.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
-            guard let name = String(bytes: QueryEncoding.percentDecode(parts[0]), encoding: .utf8) else { throw .notAPairingLink }
+            guard let name = String(bytes: QueryEncoding.percentDecode(parts[0], plusAsSpace: true), encoding: .utf8) else { throw .notAPairingLink }
             // Unknown fields are ignored, so a later version can add one (e.g. `expires_at`).
             guard known.contains(name) else { continue }
             guard fields[name] == nil else { throw .duplicateField(name) }
             let raw = parts.count > 1 ? parts[1] : ""
-            guard let value = String(bytes: QueryEncoding.percentDecode(raw), encoding: .utf8) else { throw .notAPairingLink }
+            guard let value = String(bytes: QueryEncoding.percentDecode(raw, plusAsSpace: true), encoding: .utf8) else { throw .notAPairingLink }
             fields[name] = value
         }
 

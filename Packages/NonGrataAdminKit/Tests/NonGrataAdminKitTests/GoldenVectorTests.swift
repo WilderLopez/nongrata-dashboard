@@ -15,7 +15,7 @@ struct GoldenVectorTests {
     @Test("GET with an unsorted, oddly encoded query")
     func canonicalGet() throws {
         let url = try #require(URL(string:
-            "https://NonGrata-MyApp.Example.Workers.dev/v1/admin/checks?since=1762704000000&app=myapp&blocked=1&note=a%20b+c&x=%7e&name=caf%c3%a9&b=2&b=1&empty&ref=7F3A9C21"))
+            "https://NonGrata-MyApp.Example.Workers.dev/v1/admin/checks?since=1762704000000&app=myapp&blocked=1&note=a%20b%2bc&x=%7e&name=caf%c3%a9&b=2&b=1&empty&ref=7F3A9C21"))
         let canonical = try CanonicalRequest.string(
             method: .get, url: url, timestamp: Vectors.timestamp, nonce: Vectors.nonce, deviceID: Vectors.deviceID, body: nil
         )
@@ -68,9 +68,12 @@ struct GoldenVectorTests {
         ("k=a=b", "k=a%3Db"),                     // only the first '=' splits
         ("k=%41%2d%2E%5f%7E", "k=A-._~"),         // unreserved are decoded
         ("k=%2f%3F%26", "k=%2F%3F%26"),           // reserved stay encoded, in uppercase
-        ("k=a+b", "k=a%2Bb"),                     // '+' is a literal plus
+        ("k=a+b", "k=a%20b"),                     // a bare '+' is a space, as URLSearchParams reads it
+        ("k=a%2Bb", "k=a%2Bb"),                   // a literal plus is %2B
         ("k=%zz%4", "k=%25zz%254"),               // invalid escapes kept literally
         ("%C3%B1=%F0%9F%9B%A1", "%C3%B1=%F0%9F%9B%A1"),
+        // The same case as NonGrata's spec/device-signature-vectors.json (Worker side).
+        ("note=a+b&z=%7E&b=2&b=10&%C3%B1=%E2%9C%93&empty=&a*=x!", "%C3%B1=%E2%9C%93&a%2A=x%21&b=10&b=2&empty=&note=a%20b&z=~"),
     ])
     func canonicalQuery(input: String, expected: String) {
         #expect(CanonicalRequest.canonicalQuery(input) == expected)
@@ -132,7 +135,7 @@ struct GoldenVectorTests {
         #expect(raw.hex == vector.raw)
 
         let url = try #require(URL(string:
-            "https://NonGrata-MyApp.Example.Workers.dev/v1/admin/checks?since=1762704000000&app=myapp&blocked=1&note=a%20b+c&x=%7e&name=caf%c3%a9&b=2&b=1&empty&ref=7F3A9C21"))
+            "https://NonGrata-MyApp.Example.Workers.dev/v1/admin/checks?since=1762704000000&app=myapp&blocked=1&note=a%20b%2bc&x=%7e&name=caf%c3%a9&b=2&b=1&empty&ref=7F3A9C21"))
         let canonical = try CanonicalRequest.string(
             method: .get, url: url, timestamp: Vectors.timestamp, nonce: Vectors.nonce, deviceID: Vectors.deviceID, body: nil
         )

@@ -66,8 +66,8 @@ public enum CanonicalRequest {
     /// characters left as they are, sorted by name and then by value, joined with `&`.
     ///
     /// Choices the draft leaves open, made here so both sides can match:
-    /// - `+` is a literal plus (RFC 3986), not a space (HTML forms). The client never sends a
-    ///   bare `+`: `QueryEncoding` writes it as `%2B`, so both readings agree on what it sends.
+    /// - A bare `+` is a space, as `URLSearchParams` (and so the Worker) reads it; a literal plus
+    ///   is `%2B`. The client never sends a bare `+`: `QueryEncoding` writes it as `%2B`.
     /// - A pair without `=` is a name with an empty value (`flag` becomes `flag=`); empty pairs
     ///   (`a=1&&b=2`) are skipped, like `URLSearchParams`.
     /// - Sorting compares the re-encoded strings byte by byte (they are ASCII).
@@ -76,8 +76,8 @@ public enum CanonicalRequest {
         guard let query = percentEncodedQuery, !query.isEmpty else { return "" }
         let pairs: [(String, String)] = query.split(separator: "&", omittingEmptySubsequences: true).map { pair in
             let parts = pair.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
-            let name = QueryEncoding.encode(QueryEncoding.percentDecode(parts[0]))
-            let value = parts.count > 1 ? QueryEncoding.encode(QueryEncoding.percentDecode(parts[1])) : ""
+            let name = QueryEncoding.encode(QueryEncoding.percentDecode(parts[0], plusAsSpace: true))
+            let value = parts.count > 1 ? QueryEncoding.encode(QueryEncoding.percentDecode(parts[1], plusAsSpace: true)) : ""
             return (name, value)
         }
         return pairs
@@ -115,7 +115,9 @@ public enum QueryEncoding {
         items.map { "\(encode($0.0))=\(encode($0.1))" }.joined(separator: "&")
     }
 
-    static func percentDecode(_ s: Substring) -> [UInt8] {
+    /// Decodes `%XX` escapes. With `plusAsSpace`, a bare `+` is a space (form encoding, what
+    /// `URLSearchParams` does).
+    static func percentDecode(_ s: Substring, plusAsSpace: Bool = false) -> [UInt8] {
         let bytes = Array(s.utf8)
         var out: [UInt8] = []
         out.reserveCapacity(bytes.count)
@@ -125,6 +127,9 @@ public enum QueryEncoding {
                let hi = hexValue(bytes[i + 1]), let lo = hexValue(bytes[i + 2]) {
                 out.append(hi << 4 | lo)
                 i += 3
+            } else if plusAsSpace, bytes[i] == UInt8(ascii: "+") {
+                out.append(UInt8(ascii: " "))
+                i += 1
             } else {
                 out.append(bytes[i])
                 i += 1
