@@ -5,9 +5,10 @@
 # NonGrata Dashboard
 
 A native app for iPhone, iPad and Mac to administer your own
-[NonGrata](https://github.com/WilderLopez/nongrata) Worker: see who is banned, look up a device by
-the support code its block screen shows, ban and unban, read the recent checks and the admin log,
-and manage the devices paired with the Worker.
+[NonGrata](https://github.com/WilderLopez/nongrata) Worker. Built around what you open it for: a
+user wrote to support with the code on their "access suspended" screen and you want to see that
+device and unban it; you want to ban someone; or you want a glance at whether blocking is on and
+what was blocked lately.
 
 It talks only to your Worker. There is no account, no server of ours and no analytics.
 
@@ -40,14 +41,22 @@ It talks only to your Worker. There is no account, no server of ours and no anal
 
 ## Features
 
-- A sidebar of Workers, then each Worker's apps (from `GET /v1/admin/apps`) and their sections.
-- **Overview**: blocking or observation mode, whether DeviceCheck is configured, recent blocked
-  checks.
-- **Bans**: filter by kind and reason, search the loaded results, infinite scroll.
-- **Look up** a device by support code (its pending unban and last checks), or one identifier.
-- **Checks**: blocked only, since a date.
-- **Admin log** of each app, with who acted; **Devices**: list, revoke, and the Worker's history
-  of pairings and revocations; **Ban** and **Unban** with confirmation.
+- **Home**: a support-code field that opens the device straight away, a status card (blocking on
+  or observation mode, Apple DeviceCheck on or off), the number of bans, and what was blocked
+  recently. One Worker and one app need no choosing; with several, the app name in the title is
+  a menu and Settings lists the Workers.
+- **Device**: by support code. Blocked, allowed, or unban pending, with its last 30 days and one
+  button to unban it (the whole device: its DeviceCheck flag and every identifier it carries).
+- **Banned**: the list, with plain names for the kinds ("Device (idfv)", "Install", "iCloud
+  account", "User ID"), "Automatic" for bans the Worker spread, search and filters, swipe to
+  unban, and a detail sheet with the hash.
+- **Ban or look up an identifier**: a value from your backend or logs, or its hash; then ban or
+  unban it.
+- **Activity**: blocked devices, all checks, and the changes administrators made, in one place.
+- **Settings**: the Worker's address, this device's access, the paired devices (with revoke and
+  the history of pairings), the other Workers, and removing the Worker from this device.
+- On iPhone, one navigation stack. On iPad and Mac, a short sidebar (Home, Banned, Activity,
+  Settings).
 - **Demo mode** with sample data, from the first screen ("Try the Demo"). Nothing is sent.
 - English and Spanish, Dynamic Type, VoiceOver labels, dark mode. Apple frameworks only, no
   third-party dependencies.
@@ -84,9 +93,9 @@ Team ID, bundle ID or Worker address out of the repo.
 ### Trying it before pairing is released
 
 - **Demo mode**: "Try the Demo" on the first screen.
-- **Debug builds only**: Add Worker → "Connect With Admin Token". The token can do everything in
-  that Worker, so this screen does not exist in release builds. Older Workers cannot list their
-  apps, so you type the app names too.
+- **Debug builds only**: Connect a Worker → "Connect With Admin Token". The token can do
+  everything in that Worker, so this screen does not exist in release builds. Older Workers cannot
+  list their apps, so you type the app names too.
 
 ## Layout
 
