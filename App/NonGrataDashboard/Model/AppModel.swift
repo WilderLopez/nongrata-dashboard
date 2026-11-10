@@ -35,6 +35,8 @@ final class AppModel {
     /// A pairing link that arrived by URL, waiting for the Add Worker sheet.
     var incomingLink: String?
     var storageError: String?
+    /// A one-off message for the user (for example, a pairing that was rejected).
+    var notice: String?
 
     @ObservationIgnored let env: AppEnvironment
     @ObservationIgnored private var sessions: [WorkerRef: WorkerSession] = [:]
@@ -88,10 +90,18 @@ final class AppModel {
             session = WorkerSession.demo()
         case .paired(let id):
             guard let worker = worker(id) else { return nil }
-            session = WorkerSession(worker: worker, env: env)
+            session = WorkerSession(worker: worker, env: env) { [weak self] _ in self?.keyLost(id) }
         }
         sessions[ref] = session
         return session
+    }
+
+    /// The key of this Worker stopped working (Face ID or Touch ID re-enrolled, or the key is
+    /// gone): flag it, so the app explains it and offers to pair again.
+    func keyLost(_ id: UUID) {
+        try? env.workerStore.markNeedsPairingAgain(id: id)
+        sessions[.paired(id)] = nil
+        reload()
     }
 
     // MARK: Demo
@@ -116,13 +126,18 @@ final class AppModel {
         if select { selectedWorker = .paired(worker.id) }
     }
 
-    /// Removes a Worker from this device. With `revoke`, first tells the Worker to revoke this
-    /// device (DEVICE-PAIRING.md section 5); if that fails the error is thrown and nothing is
+    /// Removes a Worker from this device. With `revoke`, first has this device revoke itself
+    /// (any active device may, DEVICE-PAIRING.md section 5); if the Worker already does not know
+    /// it (`404`, or `401` once revoked) that is fine. Any other failure is thrown and nothing is
     /// removed, so the user can choose to remove it locally only.
     func remove(_ worker: PairedWorker, revoke: Bool) async throws {
         let ref = WorkerRef.paired(worker.id)
-        if revoke, !worker.isPending, let deviceID = worker.deviceID, let session = session(for: ref) {
-            try await session.client.revoke(deviceID: deviceID)
+        if revoke, !worker.isPending, !worker.isKeyLost, let deviceID = worker.deviceID, let session = session(for: ref) {
+            do {
+                try await session.client.revoke(deviceID: deviceID)
+            } catch AdminError.notFound, AdminError.unauthorized {
+                // Already gone from the Worker.
+            }
         }
         if let tag = worker.keyTag { try? env.keyStore.deleteKey(tag: tag) }
         try env.workerStore.remove(id: worker.id)

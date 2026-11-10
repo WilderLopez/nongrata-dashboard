@@ -25,19 +25,24 @@ public final class DeviceSignatureAuthenticator: RequestAuthenticator {
     private let keyStore: any SigningKeyStore
     private let now: () -> Date
     private let randomBytes: (Int) -> Data
+    /// Called once the key turns out to be gone for good (`SigningKeyError.isKeyLost`), so the
+    /// app can mark the Worker "needs pairing again". The error is still thrown.
+    private let onKeyLost: (@MainActor (SigningKeyError) -> Void)?
 
     public init(
         deviceID: String,
         keyTag: String,
         keyStore: any SigningKeyStore,
         now: @escaping () -> Date = Date.init,
-        randomBytes: @escaping (Int) -> Data = SecureRandom.bytes
+        randomBytes: @escaping (Int) -> Data = SecureRandom.bytes,
+        onKeyLost: (@MainActor (SigningKeyError) -> Void)? = nil
     ) {
         self.deviceID = deviceID
         self.keyTag = keyTag
         self.keyStore = keyStore
         self.now = now
         self.randomBytes = randomBytes
+        self.onKeyLost = onKeyLost
     }
 
     public func authenticate(_ request: HTTPRequest, use: KeyUse) async throws -> HTTPRequest {
@@ -47,7 +52,13 @@ public final class DeviceSignatureAuthenticator: RequestAuthenticator {
             method: request.method, url: request.url, timestamp: timestamp,
             nonce: nonce, deviceID: deviceID, body: request.body
         )
-        let signature = try await keyStore.sign(Data(canonical.utf8), tag: keyTag, use: use)
+        let signature: Data
+        do {
+            signature = try await keyStore.sign(Data(canonical.utf8), tag: keyTag, use: use)
+        } catch {
+            if error.isKeyLost { onKeyLost?(error) }
+            throw error
+        }
         guard signature.count == ECDSASignature.rawLength else { throw SigningKeyError.system("signature is not 64 bytes") }
 
         var signed = request

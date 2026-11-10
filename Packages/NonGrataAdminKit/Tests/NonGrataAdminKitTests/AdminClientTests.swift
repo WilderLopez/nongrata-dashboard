@@ -69,13 +69,14 @@ struct AdminClientTests {
         let transport = FakeTransport(
             .status(200, #"{"app":"a","items":[],"next_cursor":null}"#),
             .status(200, #"{"app":"a","ref":"7F3A9C21","unban_scheduled":true}"#),
-            .status(200, #"{}"#)
+            .status(200, #"{"device_id":"dev/1","revoked_at":1762790400000}"#)
         )
         let c = AdminClient(baseURL: base, transport: transport,
                             authenticator: DeviceSignatureAuthenticator(deviceID: "d", keyTag: "k", keyStore: store))
         _ = try await c.log(app: "a")
         _ = try await c.unban(UnbanRequest(app: "a", ref: "7F3A9C21"))
-        try await c.revoke(deviceID: "dev/1")
+        let revoked = try await c.revoke(deviceID: "dev/1")
+        #expect(revoked == RevokeResult(deviceID: "dev/1", revokedAt: Date(milliseconds: 1_762_790_400_000)))
         #expect(store.signatures.map(\.use) == [.read, .mutation, .mutation])
         #expect(transport.requests[2].url.absoluteString == "https://nongrata-myapp.example.workers.dev/v1/admin/devices/dev%2F1/revoke")
         #expect(transport.requests[2].body == nil)
@@ -97,9 +98,15 @@ struct AdminClientTests {
                 """),
             .status(200, #"{"app":"myapp","hash":"\#(String(repeating: "b", count: 64))","banned":null}"#),
             .status(200, """
-                {"app":"myapp","items":[{"action":"unban","kind":null,"hash":null,"ref":"7F3A9C21","note":null,"created_at":1762790400000},
-                {"action":"revoke","kind":null,"hash":null,"ref":null,"note":null,"actor":"token","created_at":1},
+                {"app":"myapp","items":[{"action":"unban","kind":null,"hash":null,"ref":"7F3A9C21","note":null,"device_id":null,
+                "actor":"device:7sKpQ2mN4vX8yL1zR6tBcA","created_at":1762790400000},
+                {"action":"ban","kind":"idfv","hash":"\(String(repeating: "9", count: 64))","ref":null,"note":"spam","device_id":null,"actor":null,"created_at":1762700000000},
                 {"action":"rename","kind":null,"hash":null,"ref":null,"note":null,"created_at":2}],"next_cursor":null}
+                """),
+            .status(200, """
+                {"app":null,"items":[{"action":"revoke","kind":null,"hash":null,"ref":null,"note":null,"device_id":"7sKpQ2mN4vX8yL1zR6tBcA",
+                "actor":"token","created_at":1762791000000},{"action":"pair","kind":null,"hash":null,"ref":null,"note":"Ana's iPhone",
+                "device_id":"7sKpQ2mN4vX8yL1zR6tBcA","actor":"token","created_at":1762786000000}],"next_cursor":"Yz"}
                 """)
         )
         let c = client(transport)
@@ -117,8 +124,21 @@ struct AdminClientTests {
         #expect(transport.requests[2].queryItems["hash"]?.count == 64)
 
         let log = try await c.log(app: "myapp")
-        #expect(log.items.map(\.action) == [.unban, .revoke, .other("rename")])
-        #expect(log.items[1].actor == "token")
+        #expect(log.items.map(\.action) == [.unban, .ban, .other("rename")])
+        #expect(log.items[0].actorDeviceID == "7sKpQ2mN4vX8yL1zR6tBcA" && log.items[1].actor == nil)
+
+        let events = try await c.deviceEvents(limit: 20)
+        #expect(events.app == nil && events.nextCursor == "Yz")
+        #expect(events.items.map(\.action) == [.revoke, .pair])
+        #expect(events.items[1].note == "Ana's iPhone" && events.items[1].deviceID == "7sKpQ2mN4vX8yL1zR6tBcA")
+        #expect(transport.requests[4].url.query(percentEncoded: true) == "limit=20")
+        #expect(transport.requests[4].url.path() == "/v1/admin/log")
+    }
+
+    @Test("Revoking an unknown device is not found")
+    func revokeUnknown() async {
+        let transport = FakeTransport(.status(404, #"{"error":"not_found"}"#))
+        await #expect(throws: AdminError.notFound) { try await client(transport).revoke(deviceID: "nope") }
     }
 
     @Test("Decodes the device routes of DEVICE-PAIRING.md")
@@ -160,7 +180,9 @@ struct AdminClientTests {
         (401, #"{"error":"unauthorized","reason":"other","server_time":1}"#, .unauthorized),
         (403, #"{"error":"forbidden"}"#, .forbidden),
         (404, #"{"error":"not_found"}"#, .notFound),
-        (429, "", .rateLimited),
+        (429, #"{"error":"rate_limited"}"#, .rateLimited),
+        (400, #"{"error":"invalid name"}"#, .badRequest("invalid name")),
+        (400, #"{"error":"ambiguous credentials"}"#, .badRequest("ambiguous credentials")),
         (500, "upstream exploded", .server(status: 500, message: nil)),
         (503, #"{"error":"d1 unavailable"}"#, .server(status: 503, message: "d1 unavailable")),
         (418, #"{"error":"teapot"}"#, .unexpectedStatus(418, message: "teapot")),

@@ -66,7 +66,8 @@ struct PairingServiceTests {
 
         #expect(worker.isPending && worker.deviceID == "dev-1" && worker.role == .admin)
         #expect(worker.pendingVerificationCode == PairingCrypto.verificationCode(pairingID: link.pairingID, publicKey: publicKeyString))
-        #expect(worker.pendingUntil == start.addingTimeInterval(600))
+        // The link's exp (five minutes away) wins over the 10-minute cap.
+        #expect(worker.pendingUntil == Date(milliseconds: 1_800_000_300_000))
         #expect(try store.all() == [worker])
     }
 
@@ -137,16 +138,28 @@ struct PairingServiceTests {
         #expect(transport.requests.allSatisfy { $0.url.path() == "/v1/admin/me" && $0.header("NonGrata-Signature") != nil })
     }
 
-    @Test("A 401 while waiting means the admin cancelled or it expired")
+    @Test("A 401 while pending (code rejected in the CLI, or expired) deletes the key and the entry")
     func rejected() async throws {
         let worker = try pendingWorker()
         let transport = FakeTransport(me("pending"), .status(401, #"{"error":"unauthorized"}"#))
         await #expect(throws: PairingError.rejected) {
             _ = try await service(transport).waitForApproval(of: worker, client: signedClient(transport))
         }
+        #expect(!keys.hasKey(tag: "tag-1"))
+        #expect(try store.all().isEmpty)
     }
 
-    @Test("Gives up after the approval window")
+    @Test("Approval in the last poll before exp still counts")
+    func approvedJustInTime() async throws {
+        let worker = try pendingWorker()
+        let transport = FakeTransport(me("active"))
+        let late = PairingService(transport: transport, keyStore: keys, store: store,
+                                  now: { self.start.addingTimeInterval(601) }, sleep: { _ in })
+        let active = try await late.waitForApproval(of: worker, client: signedClient(transport))
+        #expect(!active.isPending)
+    }
+
+    @Test("Gives up at the pairing's exp, deleting the key and the entry")
     func expires() async throws {
         let worker = try pendingWorker()
         let clock = Counter()
@@ -160,7 +173,9 @@ struct PairingServiceTests {
         await #expect(throws: PairingError.expired) {
             _ = try await service.waitForApproval(of: worker, client: signedClient(transport))
         }
-        #expect(transport.requests.count == 5)
+        #expect(transport.requests.count == 6)
+        #expect(!keys.hasKey(tag: "tag-1"))
+        #expect(try store.all().isEmpty)
     }
 
     @Test("Device names are trimmed and cut at 64 UTF-16 units, never inside a character")
@@ -201,6 +216,18 @@ struct PairedWorkerStoreTests {
         #expect(try store.all() == [a])
         #expect(try store.adminToken(for: b.id) == nil)
         #expect(storage.values.count == 1)
+    }
+
+    @Test("Flags a Worker that needs pairing again, and shows http ports")
+    func needsPairingAgain() throws {
+        let store = SecretStoragePairedWorkerStore(storage: InMemorySecretStorage())
+        let a = PairedWorker(url: URL(string: "http://localhost:8787")!, credential: .device(deviceID: "d", role: .admin, keyTag: "t"),
+                             addedAt: Date(milliseconds: 1))
+        try store.save(a)
+        #expect(a.host == "localhost:8787" && !a.isKeyLost)
+        try store.markNeedsPairingAgain(id: a.id)
+        try store.markNeedsPairingAgain(id: UUID()) // unknown: nothing happens
+        #expect(try store.all().map(\.isKeyLost) == [true])
     }
 
     @Test("Corrupt data is reported, not silently dropped")

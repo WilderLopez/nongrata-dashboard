@@ -55,7 +55,8 @@ struct ChecksView: View {
     }
 }
 
-/// Every ban and unban, newest first (and, on Workers with pairing, pairings and revocations).
+/// Every ban and unban of one app, newest first, with who acted. Pairings and revocations
+/// concern the whole Worker and are in Devices.
 struct AdminLogView: View {
     let session: WorkerSession
     let app: String
@@ -65,7 +66,7 @@ struct AdminLogView: View {
     var body: some View {
         List {
             ForEach(paginator.items) { entry in
-                LogRow(entry: entry)
+                LogRow(entry: entry, ownDeviceID: session.ownDeviceID)
                     .onAppear { Task { await paginator.loadMoreIfNeeded(after: entry) } }
             }
             PaginationFooter(paginator: paginator)
@@ -87,6 +88,7 @@ struct AdminLogView: View {
 
 private struct LogRow: View {
     let entry: LogEntry
+    let ownDeviceID: String?
 
     private var symbol: String {
         switch entry.action {
@@ -128,8 +130,8 @@ private struct LogRow: View {
                 if let note = entry.note, !note.isEmpty {
                     Text(note).font(.callout)
                 }
-                if let actor = entry.actor {
-                    Text(actor == "token" ? String(localized: "By the admin token") : String(localized: "By \(actor)"))
+                if let actor = ActorText.describe(entry, ownDeviceID: ownDeviceID) {
+                    Text(actor)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

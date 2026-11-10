@@ -143,3 +143,15 @@ struct AuthenticationSessionPolicyTests {
         #expect(!AuthenticationSessionPolicy().mayReuse(authenticatedAt: start, now: start, use: use))
     }
 }
+
+@Suite("Biometry enrollment")
+struct BiometryEnrollmentTests {
+    @Test("Only a known, different enrollment invalidates the key")
+    func changes() {
+        let a = Data([1, 2, 3]), b = Data([4, 5, 6])
+        #expect(BiometryEnrollment.hasChanged(stored: a, current: b))
+        #expect(!BiometryEnrollment.hasChanged(stored: a, current: a))
+        #expect(!BiometryEnrollment.hasChanged(stored: nil, current: b))   // key made without biometry
+        #expect(!BiometryEnrollment.hasChanged(stored: a, current: nil))   // biometry off now: the OS decides
+    }
+}

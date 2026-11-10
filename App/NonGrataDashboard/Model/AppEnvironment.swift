@@ -49,7 +49,8 @@ struct AppEnvironment {
         return UnavailableKeyStore()
         #endif
         #else
-        return SecureEnclaveKeyStore(prompts: prompts)
+        // Keeps each key's Face ID / Touch ID enrollment state, to tell a re-enrollment apart.
+        return SecureEnclaveKeyStore(prompts: prompts, stateStorage: KeychainSecretStorage(service: "\(service).key-state"))
         #endif
     }
 }

@@ -1,6 +1,5 @@
 // Copyright (c) 2026 Wilder Lopez. MIT License.
 
-import CryptoKit
 import Foundation
 
 /// An in-memory Worker with sample data, for demo mode (App Review, screenshots) and tests.
@@ -23,6 +22,8 @@ public final class DemoWorker: HTTPTransport {
     private var apps: [String: AppState] = [:]
     private var appOrder: [String] = []
     private var devices: [AdminDevice]
+    /// The Worker-wide log: `pair` and `revoke`.
+    private var deviceEvents: [LogEntry] = []
     private let now: () -> Date
     /// Every request received, newest last.
     public private(set) var requests: [HTTPRequest] = []
@@ -39,8 +40,18 @@ public final class DemoWorker: HTTPTransport {
                         createdAt: t.addingTimeInterval(-86_400 * 90), lastUsedAt: t.addingTimeInterval(-86_400 * 40),
                         revokedAt: t.addingTimeInterval(-86_400 * 30)),
         ]
+        for device in devices {
+            deviceEvents.append(LogEntry(action: .pair, kind: nil, hash: nil, ref: nil, note: device.name,
+                                         deviceID: device.deviceID, actor: "token", createdAt: device.createdAt))
+            if let revoked = device.revokedAt {
+                deviceEvents.append(LogEntry(action: .revoke, kind: nil, hash: nil, ref: nil, note: nil,
+                                             deviceID: device.deviceID, actor: "device:\(Self.deviceID)", createdAt: revoked))
+            }
+        }
+        deviceEvents.sort { $0.createdAt > $1.createdAt }
+        // A real Worker lists the HASH_PREFIX_ suffix in lowercase, so a "-" shows up as "_".
         addApp(AppSummary(app: "myapp", enforce: true, devicecheck: true), seed: 1, bans: 137, checks: 240)
-        addApp(AppSummary(app: "myapp-beta", enforce: false, devicecheck: false), seed: 2, bans: 12, checks: 60)
+        addApp(AppSummary(app: "myapp_beta", enforce: false, devicecheck: false), seed: 2, bans: 12, checks: 60)
     }
 
     // MARK: - Sample data
@@ -78,13 +89,12 @@ public final class DemoWorker: HTTPTransport {
         }
         var log: [LogEntry] = []
         for (i, ban) in bans.enumerated() where ban.reason == .manual && i < 60 {
+            // Rows older than migration 0003 have no actor.
             log.append(LogEntry(action: .ban, kind: ban.kind, hash: ban.hash, ref: nil, note: ban.note,
-                                actor: i % 2 == 0 ? "device:\(Self.deviceID)" : "token", createdAt: ban.createdAt))
+                                actor: i > 40 ? nil : (i % 2 == 0 ? "device:\(Self.deviceID)" : "token"), createdAt: ban.createdAt))
         }
         log.append(LogEntry(action: .unban, kind: nil, hash: nil, ref: refs[3], note: nil, actor: "token",
                             createdAt: t.addingTimeInterval(-86_400 * 2)))
-        log.append(LogEntry(action: .revoke, kind: nil, hash: nil, ref: nil, note: nil, actor: "token",
-                            createdAt: t.addingTimeInterval(-86_400 * 30)))
         log.sort { $0.createdAt > $1.createdAt }
 
         var state = AppState(summary: summary, prefix: prefix, bans: bans, checks: checks, log: log)
@@ -130,8 +140,14 @@ public final class DemoWorker: HTTPTransport {
         case (.post, _) where path.hasPrefix("/v1/admin/devices/") && path.hasSuffix("/revoke"):
             let id = String(path.dropFirst("/v1/admin/devices/".count).dropLast("/revoke".count))
             guard let index = devices.firstIndex(where: { $0.deviceID == id }) else { return error(404, "not_found") }
-            if devices[index].revokedAt == nil { devices[index].revokedAt = now() }
-            return ok(["device_id": id])
+            if devices[index].revokedAt == nil {
+                devices[index].revokedAt = now()
+                deviceEvents.insert(LogEntry(action: .revoke, kind: nil, hash: nil, ref: nil, note: nil, deviceID: id,
+                                             actor: "device:\(Self.deviceID)", createdAt: now()), at: 0)
+            }
+            return ok(RevokeResult(deviceID: id, revokedAt: devices[index].revokedAt!))
+        case (.get, "/v1/admin/log") where query["app"] == nil:
+            return page(nil, deviceEvents, query)
         default:
             break
         }
@@ -194,7 +210,7 @@ public final class DemoWorker: HTTPTransport {
             state.bans.removeAll { $0.hash == hash }
             state.bans.insert(Ban(hash: hash, kind: kind, reason: .manual, note: note, createdAt: now()), at: 0)
             state.log.insert(LogEntry(action: .ban, kind: kind, hash: hash, ref: nil, note: note,
-                                      actor: "device:\(Self.deviceID)", createdAt: now()), at: 0)
+                                      deviceID: nil, actor: "device:\(Self.deviceID)", createdAt: now()), at: 0)
             return ok(BanResponseOut(app: appName, kind: kind.rawValue, hash: hash))
         case (.post, "/v1/admin/unban"):
             var out = UnbanOut(app: appName)
@@ -214,7 +230,7 @@ public final class DemoWorker: HTTPTransport {
                 state.pendingUnbans[ref] = now()
             }
             state.log.insert(LogEntry(action: .unban, kind: kindName.flatMap(IdentifierKind.init(rawValue:)), hash: hash,
-                                      ref: ref, note: nil, actor: "device:\(Self.deviceID)", createdAt: now()), at: 0)
+                                      ref: ref, note: nil, deviceID: nil, actor: "device:\(Self.deviceID)", createdAt: now()), at: 0)
             return ok(out)
         default:
             return error(404, "not_found")
@@ -231,7 +247,7 @@ public final class DemoWorker: HTTPTransport {
         return Self.sha256Hex("\(state.prefix):\(kind):\(v)")
     }
 
-    private func page<Item: Encodable>(_ app: String, _ items: [Item], _ query: [String: String]) -> HTTPResponse {
+    private func page<Item: Encodable>(_ app: String?, _ items: [Item], _ query: [String: String]) -> HTTPResponse {
         let limit: Int
         if let raw = query["limit"] {
             guard let l = Int(raw), (1...100).contains(l) else { return error(400, "invalid limit") }
@@ -266,7 +282,7 @@ public final class DemoWorker: HTTPTransport {
 
 // The answers that have no `Encodable` model in the client.
 private struct DemoPage<Item: Encodable>: Encodable {
-    var app: String
+    var app: String?
     var items: [Item]
     var next_cursor: String?
 

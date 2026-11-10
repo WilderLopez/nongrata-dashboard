@@ -56,6 +56,8 @@ enum ErrorText {
             return String(localized: "Authentication was cancelled or failed.")
         case .keyNotFound:
             return String(localized: "This device’s key for the Worker is missing. Remove the Worker and pair it again.")
+        case .keyInvalidated:
+            return String(localized: "This device’s key for the Worker no longer works because Face ID or Touch ID was set up again. Pair the Worker again.")
         case .unavailable:
             return String(localized: "This device has no Secure Enclave, so it cannot keep a pairing key.")
         case .system(let detail):
@@ -68,7 +70,7 @@ enum ErrorText {
         case .verificationCodeMismatch:
             return String(localized: "The Worker reported a different verification code than this device computed. Cancel this pairing in the terminal and start again.")
         case .rejected:
-            return String(localized: "The pairing was cancelled or expired before it was approved.")
+            return String(localized: "Pairing was rejected or expired. Run pnpm ng pair to start again.")
         case .expired:
             return String(localized: "The pairing expired before it was approved. Create a new one with pnpm ng pair.")
         }
@@ -80,6 +82,8 @@ enum ErrorText {
             return String(localized: "This link does not point to a valid HTTPS Worker address.")
         case .unsupportedVersion:
             return String(localized: "This pairing link needs a newer version of the app.")
+        case .invalidExpiry, .missingField("exp"):
+            return String(localized: "This pairing link has no valid expiry. Create a new one with pnpm ng pair.")
         default:
             return String(localized: "This is not a valid NonGrata pairing link.")
         }

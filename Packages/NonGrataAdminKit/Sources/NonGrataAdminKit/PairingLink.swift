@@ -3,22 +3,29 @@
 import CryptoKit
 import Foundation
 
-/// `nongrata://pair?v=1&url=…&id=…&secret=…&role=…`, the link inside the pairing QR code
+/// `nongrata://pair?v=1&url=…&id=…&secret=…&role=…&exp=…`, the link inside the pairing QR code
 /// (DEVICE-PAIRING.md section 2.1). Parsing is strict: anything unexpected in a field the app
 /// relies on is an error, because the link decides which server the device trusts.
 ///
 /// The secret is never printed: `description` redacts it.
 public struct PairingLink: Sendable, Equatable, CustomStringConvertible, CustomDebugStringConvertible {
-    /// The Worker's origin: `https://host[:port]`, no path, no query.
+    /// The Worker's origin: `https://host[:port]` (or `http://localhost` / `http://127.0.0.1`
+    /// for `wrangler dev`), no path, no query.
     public let workerURL: URL
-    /// The host to show the user before claiming (lowercase, with the port if not 443).
+    /// The host to show the user before claiming (lowercase, with the port if not the default).
     public let host: String
+    /// Whether the Worker is reached over plain HTTP (only on this machine, for `wrangler dev`).
+    public var isLocalHTTP: Bool { workerURL.scheme == "http" }
     /// The pairing `id` (16 bytes, base64url).
     public let pairingID: String
     /// The pairing `secret` (32 bytes, base64url). Forget it after the claim.
     public let secret: String
-    /// The role the admin chose. The Worker's answer to the claim is authoritative.
+    /// The role the admin chose. Only a hint for the screen: the role returned by the claim and
+    /// by `me` is the one that counts.
     public let role: DeviceRole
+    /// When the pairing expires (`exp`, the pairing's `expires_at`): for the countdown and to stop
+    /// waiting for approval.
+    public let expiresAt: Date
 
     public static let maxLength = 2048
 
@@ -32,6 +39,7 @@ public struct PairingLink: Sendable, Equatable, CustomStringConvertible, CustomD
         case invalidID
         case invalidSecret
         case invalidRole
+        case invalidExpiry
     }
 
     public init(parsing input: String) throws(Failure) {
@@ -48,11 +56,11 @@ public struct PairingLink: Sendable, Equatable, CustomStringConvertible, CustomD
         }
 
         var fields: [String: String] = [:]
-        let known: Set<String> = ["v", "url", "id", "secret", "role"]
+        let known: Set<String> = ["v", "url", "id", "secret", "role", "exp"]
         for pair in query.split(separator: "&", omittingEmptySubsequences: true) {
             let parts = pair.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
             guard let name = String(bytes: QueryEncoding.percentDecode(parts[0], plusAsSpace: true), encoding: .utf8) else { throw .notAPairingLink }
-            // Unknown fields are ignored, so a later version can add one (e.g. `expires_at`).
+            // Unknown fields are ignored, so a later version can add one (e.g. `attestation`).
             guard known.contains(name) else { continue }
             guard fields[name] == nil else { throw .duplicateField(name) }
             let raw = parts.count > 1 ? parts[1] : ""
@@ -72,19 +80,23 @@ public struct PairingLink: Sendable, Equatable, CustomStringConvertible, CustomD
         let secret = try field("secret")
         guard Base64URL.decode(secret)?.count == 32 else { throw .invalidSecret }
         guard let role = DeviceRole(rawValue: try field("role")) else { throw .invalidRole }
+        let exp = try field("exp")
+        guard exp.utf8.count <= 15, exp.utf8.allSatisfy({ (UInt8(ascii: "0")...UInt8(ascii: "9")).contains($0) }),
+              let ms = Int64(exp) else { throw .invalidExpiry }
 
         workerURL = origin
         self.host = host
         pairingID = id
         self.secret = secret
         self.role = role
+        expiresAt = Date(milliseconds: ms)
     }
 
-    /// `https` only, a host, an optional port, and nothing else (no user, path, query or
-    /// fragment). A path of `/` is tolerated.
+    /// `https`, a host, an optional port, and nothing else (no user, path, query or fragment).
+    /// A path of `/` is tolerated. Plain `http` only for `localhost` and `127.0.0.1`, on any port.
     static func workerOrigin(_ string: String) throws(Failure) -> (URL, String) {
         guard let c = URLComponents(string: string),
-              c.scheme?.lowercased() == "https",
+              let scheme = c.scheme?.lowercased(),
               let rawHost = c.percentEncodedHost, !rawHost.isEmpty,
               c.user == nil, c.password == nil,
               c.percentEncodedPath.isEmpty || c.percentEncodedPath == "/",
@@ -93,14 +105,20 @@ public struct PairingLink: Sendable, Equatable, CustomStringConvertible, CustomD
             throw .invalidWorkerURL
         }
         let host = rawHost.lowercased()
+        switch scheme {
+        case "https": break
+        case "http" where host == "localhost" || host == "127.0.0.1": break
+        default: throw .invalidWorkerURL
+        }
+        let defaultPort = scheme == "https" ? 443 : 80
         let hostWithPort: String
-        if let port = c.port, port != 443 {
+        if let port = c.port, port != defaultPort {
             guard (1...65535).contains(port) else { throw .invalidWorkerURL }
             hostWithPort = "\(host):\(port)"
         } else {
             hostWithPort = host
         }
-        guard let url = URL(string: "https://\(hostWithPort)") else { throw .invalidWorkerURL }
+        guard let url = URL(string: "\(scheme)://\(hostWithPort)") else { throw .invalidWorkerURL }
         return (url, hostWithPort)
     }
 

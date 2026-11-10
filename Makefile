@@ -1,5 +1,5 @@
 # NonGrata Dashboard. `make check` must stay green before every commit.
-.PHONY: check public test generate build build-ios build-macos icon clean
+.PHONY: check public vectors sync-vectors test generate build build-ios build-macos icon clean
 
 PROJECT := App/NonGrataDashboard.xcodeproj
 SCHEME := NonGrataDashboard
@@ -14,11 +14,18 @@ endif
 
 XCODEBUILD := xcodebuild -project $(PROJECT) -scheme $(SCHEME) -derivedDataPath $(DERIVED) -quiet $(SIGNING)
 
-check: public test build
+check: public vectors test build
 
 # No private term (from the local, git-ignored .public-terms) in any file git would commit.
 public:
 	@scripts/check-public.sh
+
+# The signature vectors must be identical to NonGrata's spec/device-signature-vectors.json.
+vectors:
+	@scripts/check-vectors.sh
+
+sync-vectors:
+	@scripts/check-vectors.sh --sync
 
 test:
 	cd Packages/NonGrataAdminKit && swift test

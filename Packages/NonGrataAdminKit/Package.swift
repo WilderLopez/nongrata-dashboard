@@ -11,6 +11,12 @@ let package = Package(
     ],
     targets: [
         .target(name: "NonGrataAdminKit"),
-        .testTarget(name: "NonGrataAdminKitTests", dependencies: ["NonGrataAdminKit"]),
+        .testTarget(
+            name: "NonGrataAdminKitTests",
+            dependencies: ["NonGrataAdminKit"],
+            // A copy of NonGrata's spec/device-signature-vectors.json; scripts/check-vectors.sh
+            // keeps it identical to the Worker's.
+            resources: [.copy("Resources/device-signature-vectors.json")]
+        ),
     ]
 )

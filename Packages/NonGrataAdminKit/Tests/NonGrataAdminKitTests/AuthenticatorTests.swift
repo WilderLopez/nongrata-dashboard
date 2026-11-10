@@ -91,6 +91,20 @@ struct AuthenticatorTests {
         #expect(transport.requests.isEmpty)
     }
 
+    @Test("A lost key is reported once per failure, and other failures are not", arguments: [
+        (SigningKeyError.keyInvalidated, true), (.keyNotFound, true), (.authenticationFailed, false), (.system("x"), false),
+    ])
+    func keyLost(failure: SigningKeyError, reported: Bool) async throws {
+        let store = SoftwareKeyStore()
+        _ = try store.createKey(tag: "k")
+        store.failure = failure
+        var lost: [SigningKeyError] = []
+        let auth = DeviceSignatureAuthenticator(deviceID: "d", keyTag: "k", keyStore: store, onKeyLost: { lost.append($0) })
+        let request = HTTPRequest(method: .get, url: URL(string: "https://w.example.com/v1/admin/me")!)
+        await #expect(throws: failure) { _ = try await auth.authenticate(request, use: .read) }
+        #expect(lost == (reported ? [failure] : []))
+    }
+
     @Test("Bearer token: Authorization only, no device headers")
     func bearer() async throws {
         let auth = BearerTokenAuthenticator(token: "secret-token")

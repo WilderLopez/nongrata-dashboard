@@ -41,9 +41,15 @@ struct DemoWorkerTests {
         #expect(lookup.ref == ref && !lookup.checks.isEmpty && lookup.checks.count <= 20)
         let blocked = try await c.checks(app: "myapp", blocked: true, limit: 100)
         #expect(!blocked.items.isEmpty && blocked.items.allSatisfy(\.blocked))
-        #expect(try await c.apps().map(\.app) == ["myapp", "myapp-beta"])
-        try await c.revoke(deviceID: "dev-ipad-2")
+        #expect(try await c.apps().map(\.app) == ["myapp", "myapp_beta"])
+        let first = try await c.revoke(deviceID: "dev-ipad-2")
+        let again = try await c.revoke(deviceID: "dev-ipad-2")
+        #expect(first == again, "idempotent: the original revoked_at")
         #expect(try await c.devices().first { $0.deviceID == "dev-ipad-2" }?.isRevoked == true)
+        let events = try await c.deviceEvents()
+        #expect(events.app == nil && events.items.first?.action == .revoke && events.items.first?.deviceID == "dev-ipad-2")
+        #expect(events.items.filter { $0.action == .revoke }.count == 2)
+        await #expect(throws: AdminError.notFound) { try await c.revoke(deviceID: "nope") }
         #expect(try await c.me().status == .active)
     }
 

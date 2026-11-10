@@ -31,6 +31,8 @@ final class WorkerSession {
     let role: DeviceRole?
     let ownDeviceID: String?
     let isPending: Bool
+    /// This device's key no longer works: the Worker must be paired again.
+    let isKeyLost: Bool
     /// Why this session cannot make requests at all (a token Worker in a release build).
     let unusableReason: String?
 
@@ -42,22 +44,25 @@ final class WorkerSession {
     private let fallbackApps: [String]
 
     var canModify: Bool { role?.canModify ?? true }
-    /// Devices routes: admin devices and the admin token (DEVICE-PAIRING.md section 4).
+    /// The device list and its events: admin devices and the admin token (DEVICE-PAIRING.md
+    /// section 4). Revoking itself is open to any device, through "Remove This Worker".
     var canManageDevices: Bool { role == nil || role == .admin }
 
-    init(worker: PairedWorker, env: AppEnvironment) {
+    init(worker: PairedWorker, env: AppEnvironment, onKeyLost: @escaping @MainActor (SigningKeyError) -> Void = { _ in }) {
         title = worker.host
         workerID = worker.id
         isDemo = false
         role = worker.role
         ownDeviceID = worker.deviceID
         isPending = worker.isPending
+        isKeyLost = worker.isKeyLost
         fallbackApps = worker.knownApps ?? []
 
         switch worker.credential {
         case .device(let deviceID, _, let keyTag):
             client = AdminClient(baseURL: worker.url, transport: env.transport,
-                                 authenticator: DeviceSignatureAuthenticator(deviceID: deviceID, keyTag: keyTag, keyStore: env.keyStore))
+                                 authenticator: DeviceSignatureAuthenticator(deviceID: deviceID, keyTag: keyTag,
+                                                                             keyStore: env.keyStore, onKeyLost: onKeyLost))
             unusableReason = nil
         case .adminToken:
             #if DEBUG
@@ -78,6 +83,7 @@ final class WorkerSession {
         role = .admin
         ownDeviceID = DemoWorker.deviceID
         isPending = false
+        isKeyLost = false
         unusableReason = nil
         fallbackApps = []
         client = AdminClient(baseURL: DemoWorker.url, transport: demo, authenticator: NoAuthenticator())
@@ -88,7 +94,7 @@ final class WorkerSession {
     }
 
     func loadApps(force: Bool = false) async {
-        guard unusableReason == nil, !isPending else { return }
+        guard unusableReason == nil, !isPending, !isKeyLost else { return }
         if appsState == .loading || (appsState == .loaded && !force) { return }
         appsState = .loading
         do {

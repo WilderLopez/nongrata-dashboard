@@ -24,6 +24,16 @@
     "7F3A9C21": {
       "shouldTranslate": false
     },
+    "A development Worker on this machine, over plain HTTP. Use it only with wrangler dev.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un Worker de desarrollo en esta máquina, por HTTP sin cifrar. Úsalo solo con wrangler dev."
+          }
+        }
+      }
+    },
     "A device": {
       "localizations": {
         "es": {
@@ -334,12 +344,32 @@
         }
       }
     },
+    "By device %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por el dispositivo %@"
+          }
+        }
+      }
+    },
     "By the admin token": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Por el token de administración"
+          }
+        }
+      }
+    },
+    "By this device": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por este dispositivo"
           }
         }
       }
@@ -410,6 +440,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Elige un Worker"
+          }
+        }
+      }
+    },
+    "Close": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerrar"
           }
         }
       }
@@ -490,6 +530,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Continúa solo si esta es la dirección de tu Worker. Un enlace que apunte a otro sitio podría mostrarte datos falsos."
+          }
+        }
+      }
+    },
+    "Copy Device ID": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar ID del dispositivo"
           }
         }
       }
@@ -734,6 +784,26 @@
         }
       }
     },
+    "Expired": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caducado"
+          }
+        }
+      }
+    },
+    "Expires in": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caduca en"
+          }
+        }
+      }
+    },
     "Filter": {
       "localizations": {
         "es": {
@@ -760,6 +830,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Inicio del hash o nota"
+          }
+        }
+      }
+    },
+    "History": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Historial"
           }
         }
       }
@@ -820,6 +900,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tipo"
+          }
+        }
+      }
+    },
+    "Label: %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etiqueta: %@"
           }
         }
       }
@@ -924,6 +1014,26 @@
         }
       }
     },
+    "Needs Pairing Again": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hay que volver a emparejar"
+          }
+        }
+      }
+    },
+    "Needs pairing again": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hay que volver a emparejar"
+          }
+        }
+      }
+    },
     "No Admin Actions": {
       "localizations": {
         "es": {
@@ -964,16 +1074,6 @@
         }
       }
     },
-    "No Workers": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sin Workers"
-          }
-        }
-      }
-    },
     "No Workers Yet": {
       "localizations": {
         "es": {
@@ -994,6 +1094,16 @@
         }
       }
     },
+    "No pairings or revocations yet.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no hay emparejamientos ni revocaciones."
+          }
+        }
+      }
+    },
     "No unban scheduled.": {
       "localizations": {
         "es": {
@@ -1010,6 +1120,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "NonGrata"
+          }
+        }
+      }
+    },
+    "Not Paired": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin emparejar"
           }
         }
       }
@@ -1050,6 +1170,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nada coincide con estos filtros."
+          }
+        }
+      }
+    },
+    "OK": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
           }
         }
       }
@@ -1150,6 +1280,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "El emparejamiento necesita una versión del Worker de NonGrata que lo admita."
+          }
+        }
+      }
+    },
+    "Pairing was rejected or expired. Run pnpm ng pair to start again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El emparejamiento se rechazó o caducó. Ejecuta pnpm ng pair para empezar de nuevo."
           }
         }
       }
@@ -1270,6 +1410,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Quitar este Worker…"
+          }
+        }
+      }
+    },
+    "Remove and Pair Again": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar y volver a emparejar"
           }
         }
       }
@@ -1594,12 +1744,12 @@
         }
       }
     },
-    "The pairing was cancelled or expired before it was approved.": {
+    "The role the Worker gives this device is confirmed after pairing.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El emparejamiento se canceló o caducó antes de aprobarse."
+            "value": "El rol que el Worker da a este dispositivo se confirma tras emparejar."
           }
         }
       }
@@ -1694,12 +1844,32 @@
         }
       }
     },
+    "This device’s key for %@ no longer works. That happens when Face ID or Touch ID is set up again: the key only works with the enrollment it was made with. Remove the Worker here, revoke this device from the terminal with pnpm ng devices revoke, and pair again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La clave de este dispositivo para %@ ya no funciona. Pasa cuando se vuelve a configurar Face ID o Touch ID: la clave solo funciona con el registro con el que se creó. Quita aquí el Worker, revoca este dispositivo desde el terminal con pnpm ng devices revoke y vuelve a emparejarlo."
+          }
+        }
+      }
+    },
     "This device’s key for the Worker is missing. Remove the Worker and pair it again.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Falta la clave de este dispositivo para el Worker. Quita el Worker y vuelve a emparejarlo."
+          }
+        }
+      }
+    },
+    "This device’s key for the Worker no longer works because Face ID or Touch ID was set up again. Pair the Worker again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La clave de este dispositivo para el Worker ya no funciona porque se volvió a configurar Face ID o Touch ID. Vuelve a emparejar el Worker."
           }
         }
       }
@@ -1740,6 +1910,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Este enlace no apunta a una dirección HTTPS de Worker válida."
+          }
+        }
+      }
+    },
+    "This pairing link has no valid expiry. Create a new one with pnpm ng pair.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este enlace de emparejamiento no tiene una caducidad válida. Crea otro con pnpm ng pair."
           }
         }
       }

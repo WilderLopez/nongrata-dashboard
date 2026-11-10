@@ -17,6 +17,8 @@ struct AddWorkerView: View {
         case claiming(PairingLink)
         case waiting(PairedWorker)
         case done(PairedWorker)
+        /// The pairing was rejected in the CLI or expired; key and entry are already gone.
+        case ended(String)
     }
 
     @State private var step: Step = .enter
@@ -37,8 +39,12 @@ struct AddWorkerView: View {
                 case .confirm(let link): confirmStep(link)
                 case .claiming(let link): claimingStep(link)
                 case .waiting(let worker):
-                    PendingApprovalView(worker: worker, onApproved: { step = .done($0) })
+                    PendingApprovalView(worker: worker, onApproved: { step = .done($0) }, onEnded: { message in
+                        model.reload()
+                        step = .ended(message)
+                    })
                 case .done(let worker): doneStep(worker)
+                case .ended(let message): endedStep(message)
                 }
             }
             .navigationTitle("Add Worker")
@@ -47,10 +53,10 @@ struct AddWorkerView: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    if case .done = step {
-                        EmptyView()
-                    } else {
-                        Button("Cancel") { cancel() }
+                    switch step {
+                    case .done: EmptyView()
+                    case .ended: Button("Close") { dismiss() }
+                    default: Button("Cancel") { cancel() }
                     }
                 }
             }
@@ -160,11 +166,20 @@ struct AddWorkerView: View {
                         .textSelection(.enabled)
                         .accessibilityLabel(Text("Worker address \(link.host)"))
                     Badge(text: link.role.title, color: link.role == .admin ? .red : .blue)
+                        .accessibilityHint("The role the Worker gives this device is confirmed after pairing.")
+                    ExpiryText(expiresAt: link.expiresAt)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
             } footer: {
                 Text("Continue only if this is your Worker’s address. A link that points somewhere else could show you fake data.")
+            }
+            if link.isLocalHTTP {
+                Section {
+                    Label("A development Worker on this machine, over plain HTTP. Use it only with wrangler dev.",
+                          systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.orange)
+                }
             }
             Section("This device") {
                 TextField("Name", text: $deviceName)
@@ -175,7 +190,7 @@ struct AddWorkerView: View {
             Section {
                 Button("Pair This Device") { Task { await claim(link) } }
                     .frame(maxWidth: .infinity)
-                    .disabled(deviceName.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .disabled(deviceName.trimmingCharacters(in: .whitespaces).isEmpty || link.expiresAt <= .now)
                 Button("Use Another Link") {
                     step = .enter
                     linkText = ""
@@ -208,6 +223,21 @@ struct AddWorkerView: View {
             Button("Done") {
                 model.didSave(worker)
                 dismiss()
+            }
+            .buttonStyle(.borderedProminent)
+        }
+    }
+
+    private func endedStep(_ message: String) -> some View {
+        ContentUnavailableView {
+            Label("Not Paired", systemImage: "xmark.seal")
+                .foregroundStyle(.red)
+        } description: {
+            Text(message)
+        } actions: {
+            Button("Use Another Link") {
+                linkText = ""
+                step = .enter
             }
             .buttonStyle(.borderedProminent)
         }
@@ -254,6 +284,9 @@ struct AddWorkerView: View {
 struct PendingApprovalView: View {
     let worker: PairedWorker
     var onApproved: ((PairedWorker) -> Void)?
+    /// The pairing was rejected or expired (key and entry already deleted). Without it, the
+    /// message goes to the app's notice.
+    var onEnded: ((String) -> Void)?
 
     @Environment(AppModel.self) private var model
     @State private var error: String?
@@ -275,6 +308,9 @@ struct PendingApprovalView: View {
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: 420)
+            if let until = worker.pendingUntil, error == nil {
+                ExpiryText(expiresAt: until)
+            }
             if let error {
                 ErrorBanner(message: error)
                     .frame(maxWidth: 420)
@@ -323,8 +359,40 @@ struct PendingApprovalView: View {
                 model.didSave(active)
             }
         } catch is CancellationError {
+        } catch let error as PairingError where error != .verificationCodeMismatch {
+            // Rejected in the CLI, or expired: PairingService already deleted the key and entry.
+            let message = ErrorText.message(for: error)
+            if let onEnded {
+                onEnded(message)
+            } else {
+                model.reload()
+                model.notice = message
+            }
         } catch {
             self.error = ErrorText.message(for: error)
+        }
+    }
+}
+
+/// "Expires in 4:59", counting down; "Expired" once past.
+struct ExpiryText: View {
+    let expiresAt: Date
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            Group {
+                if expiresAt > context.date {
+                    HStack(spacing: 4) {
+                        Text("Expires in")
+                        Text(timerInterval: context.date...expiresAt, countsDown: true)
+                            .monospacedDigit()
+                    }
+                } else {
+                    Text("Expired").foregroundStyle(.red)
+                }
+            }
+            .font(.footnote)
+            .foregroundStyle(.secondary)
         }
     }
 }

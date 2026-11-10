@@ -3,11 +3,14 @@
 import NonGrataAdminKit
 import SwiftUI
 
-/// The devices paired with this Worker (admin role only), with revoke.
+/// The devices paired with this Worker (admin role only), with revoke, and the Worker-wide
+/// history of pairings and revocations (`GET /v1/admin/log` without `app`).
 struct DevicesView: View {
     let session: WorkerSession
 
     @State private var devices: [AdminDevice] = []
+    @State private var events = Paginator<LogEntry> { _ in Page(app: nil, items: [], nextCursor: nil) }
+    @State private var reloads = 0
     @State private var error: String?
     @State private var isLoading = false
     @State private var revoking: AdminDevice?
@@ -17,26 +20,43 @@ struct DevicesView: View {
             if let error {
                 ErrorBanner(message: error) { Task { await load() } }
             }
-            ForEach(devices) { device in
-                DeviceRow(device: device, isThisDevice: device.deviceID == session.ownDeviceID)
-                    .swipeActions {
-                        if !device.isRevoked {
-                            Button("Revoke", role: .destructive) { revoking = device }
+            Section("Devices") {
+                ForEach(devices) { device in
+                    DeviceRow(device: device, isThisDevice: device.deviceID == session.ownDeviceID)
+                        .swipeActions {
+                            if !device.isRevoked {
+                                Button("Revoke", role: .destructive) { revoking = device }
+                            }
                         }
-                    }
-                    .contextMenu {
-                        if !device.isRevoked {
-                            Button("Revoke…", systemImage: "iphone.slash", role: .destructive) { revoking = device }
+                        .contextMenu {
+                            if !device.isRevoked {
+                                Button("Revoke…", systemImage: "iphone.slash", role: .destructive) { revoking = device }
+                            }
+                            Button("Copy Device ID", systemImage: "doc.on.doc") { Clipboard.copy(device.deviceID) }
                         }
-                    }
+                }
+            }
+            Section("History") {
+                ForEach(events.items) { entry in
+                    DeviceEventRow(entry: entry, deviceName: name(of: entry.deviceID), actor: actorText(entry))
+                        .onAppear { Task { await events.loadMoreIfNeeded(after: entry) } }
+                }
+                PaginationFooter(paginator: events)
+                if events.items.isEmpty && !events.isLoading && events.lastError == nil {
+                    Text("No pairings or revocations yet.").foregroundStyle(.secondary)
+                }
             }
         }
         .overlay {
             if isLoading && devices.isEmpty { ProgressView() }
         }
         .navigationTitle("Devices")
-        .task { await load() }
-        .refreshable { await load() }
+        .task(id: reloads) {
+            await load()
+            let client = session.client
+            await events.reload { try await client.deviceEvents(cursor: $0) }
+        }
+        .refreshable { reloads += 1 }
         .confirmationDialog(
             "Revoke \(revoking?.name ?? "")?",
             isPresented: Binding(get: { revoking != nil }, set: { if !$0 { revoking = nil } }),
@@ -65,10 +85,19 @@ struct DevicesView: View {
         }
     }
 
+    private func name(of deviceID: String?) -> String? {
+        guard let deviceID else { return nil }
+        return devices.first { $0.deviceID == deviceID }?.name
+    }
+
+    private func actorText(_ entry: LogEntry) -> String? {
+        ActorText.describe(entry, ownDeviceID: session.ownDeviceID, name: name(of:))
+    }
+
     private func revoke(_ device: AdminDevice) async {
         do {
             try await session.client.revoke(deviceID: device.deviceID)
-            await load()
+            reloads += 1
         } catch {
             self.error = ErrorText.message(for: error)
         }
@@ -111,6 +140,50 @@ private struct DeviceRow: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+private struct DeviceEventRow: View {
+    let entry: LogEntry
+    let deviceName: String?
+    let actor: String?
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Image(systemName: entry.action == .revoke ? "iphone.slash" : "link.badge.plus")
+                .foregroundStyle(entry.action == .revoke ? .red : .green)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(entry.action == .revoke ? "Device revoked" : "Device paired")
+                    .font(.subheadline.weight(.medium))
+                if let deviceName {
+                    Text(deviceName).font(.callout)
+                } else if let id = entry.deviceID {
+                    CodeText(text: id)
+                }
+                if entry.action == .pair, let label = entry.note, !label.isEmpty {
+                    Text("Label: \(label)").font(.caption).foregroundStyle(.secondary)
+                }
+                if let actor {
+                    Text(actor).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Spacer()
+            WhenText(date: entry.createdAt)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Who did something, from a log entry's `actor`.
+enum ActorText {
+    static func describe(_ entry: LogEntry, ownDeviceID: String?, name: (String?) -> String? = { _ in nil }) -> String? {
+        guard let actor = entry.actor else { return nil }
+        if actor == "token" { return String(localized: "By the admin token") }
+        guard let id = entry.actorDeviceID else { return nil }
+        if id == ownDeviceID { return String(localized: "By this device") }
+        if let name = name(id) { return String(localized: "By \(name)") }
+        return String(localized: "By device \(id)")
     }
 }
 

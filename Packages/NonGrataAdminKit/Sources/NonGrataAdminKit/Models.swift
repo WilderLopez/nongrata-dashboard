@@ -127,11 +127,12 @@ extension KeyedEncodingContainer {
 
 /// One page of a listing. `nextCursor` is `nil` on the last page.
 public struct Page<Item: Sendable & Decodable>: Sendable, Decodable {
-    public var app: String
+    /// `nil` for the Worker-wide device events (`GET /v1/admin/log` without `app`).
+    public var app: String?
     public var items: [Item]
     public var nextCursor: String?
 
-    public init(app: String, items: [Item], nextCursor: String?) {
+    public init(app: String?, items: [Item], nextCursor: String?) {
         self.app = app
         self.items = items
         self.nextCursor = nextCursor
@@ -237,7 +238,8 @@ extension WireFlag {
     init(value: Bool) { self.value = value }
 }
 
-/// An admin action. New Workers add `pair` and `revoke` (DEVICE-PAIRING.md section 4).
+/// An admin action: `ban` and `unban` in an app's log, `pair` and `revoke` in the Worker-wide
+/// device events (DEVICE-PAIRING.md section 4).
 public enum LogAction: Codable, Sendable, Hashable {
     case ban, unban, pair, revoke
     case other(String)
@@ -277,25 +279,39 @@ public struct LogEntry: Codable, Sendable, Hashable, Identifiable {
     public var kind: IdentifierKind?
     public var hash: String?
     public var ref: String?
+    /// On `pair`, the pairing's label.
     public var note: String?
-    /// `token` or `device:<device_id>`; absent on Workers without pairing and on older rows.
+    /// The device of a `pair` or `revoke`; `nil` on `ban` and `unban`.
+    public var deviceID: String?
+    /// `token` or `device:<device_id>`; `nil` in rows older than migration 0003.
     public var actor: String?
     public var createdAt: Date
 
-    public var id: String { "\(createdAt.milliseconds)-\(action.rawValue)-\(hash ?? "")-\(ref ?? "")-\(actor ?? "")" }
+    public var id: String {
+        "\(createdAt.milliseconds)-\(action.rawValue)-\(hash ?? "")-\(ref ?? "")-\(deviceID ?? "")-\(actor ?? "")"
+    }
 
-    public init(action: LogAction, kind: IdentifierKind?, hash: String?, ref: String?, note: String?, actor: String? = nil, createdAt: Date) {
+    /// The device that acted, when `actor` is `device:<id>`.
+    public var actorDeviceID: String? {
+        guard let actor, actor.hasPrefix("device:") else { return nil }
+        return String(actor.dropFirst("device:".count))
+    }
+
+    public init(action: LogAction, kind: IdentifierKind?, hash: String?, ref: String?, note: String?,
+                deviceID: String? = nil, actor: String? = nil, createdAt: Date) {
         self.action = action
         self.kind = kind
         self.hash = hash
         self.ref = ref
         self.note = note
+        self.deviceID = deviceID
         self.actor = actor
         self.createdAt = createdAt
     }
 
     enum CodingKeys: String, CodingKey {
         case action, kind, hash, ref, note, actor
+        case deviceID = "device_id"
         case createdAt = "created_at"
     }
 
@@ -306,6 +322,7 @@ public struct LogEntry: Codable, Sendable, Hashable, Identifiable {
         hash = try c.decodeIfPresent(String.self, forKey: .hash)
         ref = try c.decodeIfPresent(String.self, forKey: .ref)
         note = try c.decodeIfPresent(String.self, forKey: .note)
+        deviceID = try c.decodeIfPresent(String.self, forKey: .deviceID)
         actor = try c.decodeIfPresent(String.self, forKey: .actor)
         createdAt = try c.millis(.createdAt)
     }
@@ -317,7 +334,8 @@ public struct LogEntry: Codable, Sendable, Hashable, Identifiable {
         try c.encode(hash, forKey: .hash)
         try c.encode(ref, forKey: .ref)
         try c.encode(note, forKey: .note)
-        try c.encodeIfPresent(actor, forKey: .actor)
+        try c.encode(deviceID, forKey: .deviceID)
+        try c.encode(actor, forKey: .actor)
         try c.encodeMillis(createdAt, forKey: .createdAt)
     }
 }
@@ -575,6 +593,34 @@ public struct AdminDevice: Codable, Sendable, Hashable, Identifiable {
 
 struct DevicesResponse: Codable, Sendable {
     var devices: [AdminDevice]
+}
+
+/// `POST /v1/admin/devices/{id}/revoke`. Idempotent: a second call answers the original time.
+public struct RevokeResult: Codable, Sendable, Hashable {
+    public var deviceID: String
+    public var revokedAt: Date
+
+    public init(deviceID: String, revokedAt: Date) {
+        self.deviceID = deviceID
+        self.revokedAt = revokedAt
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case deviceID = "device_id"
+        case revokedAt = "revoked_at"
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        deviceID = try c.decode(String.self, forKey: .deviceID)
+        revokedAt = try c.millis(.revokedAt)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(deviceID, forKey: .deviceID)
+        try c.encodeMillis(revokedAt, forKey: .revokedAt)
+    }
 }
 
 /// `POST /v1/pair/claim` body (DEVICE-PAIRING.md section 2.2).

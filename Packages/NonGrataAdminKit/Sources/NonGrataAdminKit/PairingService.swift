@@ -6,9 +6,10 @@ public enum PairingError: Error, Equatable, Sendable {
     /// The Worker's verification code is not the one this device computes from its own key.
     /// Someone may have swapped the public key; the key is deleted and the admin should cancel.
     case verificationCodeMismatch
-    /// The Worker no longer knows the device: the admin cancelled, or the pairing expired.
+    /// The Worker no longer accepts the device (`401` on `me` while pending): the admin answered
+    /// no in the CLI (which cancels the pairing), or the pairing expired. Key and entry are gone.
     case rejected
-    /// Ten minutes passed without approval.
+    /// The pairing's `exp` passed without approval. Key and entry are gone.
     case expired
 }
 
@@ -16,7 +17,7 @@ public enum PairingError: Error, Equatable, Sendable {
 /// code, wait for approval.
 @MainActor
 public final class PairingService {
-    /// How long a claimed pairing can wait for approval at most (the pairing's own lifetime).
+    /// The longest a pairing lives (DEVICE-PAIRING.md section 2.1). Caps a link's `exp`.
     public static let approvalWindow: TimeInterval = 10 * 60
 
     private let transport: any HTTPTransport
@@ -79,12 +80,13 @@ public final class PairingService {
             guard response.verificationCode == code else { throw PairingError.verificationCodeMismatch }
 
             let claimedAt = now()
+            // The role that counts is the Worker's (the link's is only a hint).
             let worker = PairedWorker(
                 url: link.workerURL,
                 credential: .device(deviceID: response.deviceID, role: response.role, keyTag: tag),
                 addedAt: claimedAt,
                 pendingVerificationCode: code,
-                pendingUntil: claimedAt.addingTimeInterval(Self.approvalWindow)
+                pendingUntil: min(link.expiresAt, claimedAt.addingTimeInterval(Self.approvalWindow))
             )
             try store.save(worker)
             return worker
@@ -94,11 +96,13 @@ public final class PairingService {
         }
     }
 
-    /// Polls `GET /v1/admin/me` until the admin approves (returns the device) or the pairing
-    /// is gone. Transient errors are retried until `pendingUntil`.
+    /// Polls `GET /v1/admin/me` until the admin approves (returns the active Worker, saved with
+    /// the role `me` reports) or the pairing is gone. A `401` while pending means the admin
+    /// rejected the code or the pairing expired; so does reaching `pendingUntil` (the link's
+    /// `exp`). Either way this device's key and entry are deleted, as DEVICE-PAIRING.md section 2.4
+    /// says. Transient errors are retried until then.
     public func waitForApproval(of worker: PairedWorker, client: AdminClient, every interval: Duration = .seconds(2)) async throws -> PairedWorker {
         while true {
-            if let deadline = worker.pendingUntil, now() >= deadline { throw PairingError.expired }
             do {
                 let me = try await client.me()
                 if me.status == .active {
@@ -112,12 +116,23 @@ public final class PairingService {
                     return active
                 }
             } catch AdminError.unauthorized {
+                forget(worker)
                 throw PairingError.rejected
             } catch let error as AdminError where error.isRetryable {
                 // Keep polling: the phone may be offline for a moment.
             }
+            if let deadline = worker.pendingUntil, now() >= deadline {
+                forget(worker)
+                throw PairingError.expired
+            }
             try await sleep(interval)
         }
+    }
+
+    /// Deletes a pending Worker's key and entry.
+    private func forget(_ worker: PairedWorker) {
+        if let tag = worker.keyTag { try? keyStore.deleteKey(tag: tag) }
+        try? store.remove(id: worker.id)
     }
 
     /// At most 64 UTF-16 code units (what a JavaScript `length` counts), cut at a character.

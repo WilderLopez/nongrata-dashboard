@@ -11,7 +11,7 @@ and manage the devices paired with the Worker.
 
 It talks only to your Worker. There is no account, no server of ours and no analytics.
 
-> **Status: first version.** Pairing follows the draft protocol in NonGrata's
+> **Status: first version.** Pairing follows NonGrata's
 > [DEVICE-PAIRING.md](https://github.com/WilderLopez/nongrata/blob/main/docs/DEVICE-PAIRING.md).
 > It needs a Worker version that supports pairing, which is **not released yet**. Until then you
 > can try every screen in demo mode, and debug builds can connect with the Worker's admin token.
@@ -25,12 +25,16 @@ It talks only to your Worker. There is no account, no server of ours and no anal
 - **Pairing, once per Worker.** On your computer, `pnpm ng pair` shows a QR code. The app scans
   it (or you paste the link on a Mac), shows you the Worker's address so a link that points
   elsewhere is noticed, and creates a P-256 key in the device's **Secure Enclave**. Both the app
-  and the terminal then show the same 6-digit code; you approve it in the terminal.
+  and the terminal then show the same 6-digit code, with the time left; you approve it in the
+  terminal. If you answer no there, or the 10 minutes run out, the app deletes the key.
 - **Every request is signed** with that key. The private key never leaves the Secure Enclave,
   and the app asks for Face ID or Touch ID: once per session for reading, and again before every
   ban, unban or revoke.
 - **Roles.** A device paired as `read` can look but not change anything; an `admin` device can
-  also ban, unban and revoke other devices.
+  also ban, unban and revoke other devices. Any device can revoke itself: "Remove This Worker"
+  does that and then deletes its key.
+- **Re-enrolling Face ID or Touch ID** invalidates the key (it is tied to the enrollment). The
+  app notices, marks the Worker "Needs pairing again" and explains what to do.
 - **Only hashes.** The Worker never stores raw identifiers, so neither does the app: a value you
   type to ban or look up is hashed by the Worker and not kept.
 
@@ -42,7 +46,8 @@ It talks only to your Worker. There is no account, no server of ours and no anal
 - **Bans**: filter by kind and reason, search the loaded results, infinite scroll.
 - **Look up** a device by support code (its pending unban and last checks), or one identifier.
 - **Checks**: blocked only, since a date.
-- **Admin log**, **Devices** (list and revoke), **Ban** and **Unban** with confirmation.
+- **Admin log** of each app, with who acted; **Devices**: list, revoke, and the Worker's history
+  of pairings and revocations; **Ban** and **Unban** with confirmation.
 - **Demo mode** with sample data, from the first screen ("Try the Demo"). Nothing is sent.
 - English and Spanish, Dynamic Type, VoiceOver labels, dark mode. Apple frameworks only, no
   third-party dependencies.
@@ -69,7 +74,7 @@ keep the key in software (clearly marked, never in a release build).
 ```sh
 make test     # the logic package's tests (swift test)
 make build    # XcodeGen, then xcodebuild for the iOS Simulator and for macOS
-make check    # no private terms, tests, build
+make check    # no private terms, vectors in sync, tests, build
 ```
 
 `make check` also runs `scripts/check-public.sh`, which fails if a file git would commit contains
@@ -90,10 +95,13 @@ Team ID, bundle ID or Worker address out of the repo.
 | `Packages/NonGrataAdminKit` | All the logic, as a Swift package with tests: models, `AdminClient`, keyset pagination, request signing, pairing, the Secure Enclave key store, Keychain storage and the demo Worker. |
 | `App/` | The SwiftUI app (`project.yml` for XcodeGen, `Config/` for signing values). |
 | `App/Icon/AppIcon.svg` | The icon source; `make icon` renders the PNGs. |
-| `scripts/` | `check-public.sh` and `render-icon.sh`. |
+| `scripts/` | `check-public.sh`, `check-vectors.sh` and `render-icon.sh`. |
 
-The golden vectors in `GoldenVectorTests.swift` (canonical string, verification code, openssl
-signatures) were computed with `shasum` and `openssl`, so a Worker implementation can reuse them.
+The signature tests read NonGrata's own `spec/device-signature-vectors.json`, the file the
+Worker's tests read too, copied into the package as a test resource. `make vectors` (part of
+`make check`) fails if that copy differs from a NonGrata checkout next to this repo (or at
+`$NONGRATA_DIR`); `make sync-vectors` copies it over. `GoldenVectorTests.swift` adds more vectors
+computed with `shasum` and `openssl`.
 
 ## License
 

@@ -23,9 +23,13 @@ public struct PairedWorker: Codable, Sendable, Hashable, Identifiable {
     /// App names typed by hand, for a Worker without `GET /v1/admin/apps` (one that predates
     /// pairing, reached with the DEBUG admin token).
     public var knownApps: [String]?
+    /// Set when this device's key stopped working (Face ID or Touch ID re-enrolled, or the key is
+    /// gone): the Worker must be paired again.
+    public var needsPairingAgain: Bool?
 
     public init(id: UUID = UUID(), url: URL, credential: Credential, addedAt: Date,
-                pendingVerificationCode: String? = nil, pendingUntil: Date? = nil, knownApps: [String]? = nil) {
+                pendingVerificationCode: String? = nil, pendingUntil: Date? = nil, knownApps: [String]? = nil,
+                needsPairingAgain: Bool? = nil) {
         self.id = id
         self.url = url
         self.credential = credential
@@ -33,16 +37,21 @@ public struct PairedWorker: Codable, Sendable, Hashable, Identifiable {
         self.pendingVerificationCode = pendingVerificationCode
         self.pendingUntil = pendingUntil
         self.knownApps = knownApps
+        self.needsPairingAgain = needsPairingAgain
     }
 
     /// The host (with port if not default), what the app shows as the Worker's name.
     public var host: String {
         guard let host = url.host() else { return url.absoluteString }
-        if let port = url.port, port != 443 { return "\(host):\(port)" }
+        let defaultPort = url.scheme == "http" ? 80 : 443
+        if let port = url.port, port != defaultPort { return "\(host):\(port)" }
         return host
     }
 
     public var isPending: Bool { pendingVerificationCode != nil }
+
+    /// The key no longer works; only removing and pairing again helps.
+    public var isKeyLost: Bool { needsPairingAgain == true }
 
     /// `nil` for the admin token, which can do everything.
     public var role: DeviceRole? {
@@ -70,6 +79,8 @@ public protocol PairedWorkerStore: AnyObject {
     /// Inserts, or replaces the one with the same `id`.
     func save(_ worker: PairedWorker) throws(SecretStorageError)
     func remove(id: UUID) throws(SecretStorageError)
+    /// Flags a Worker whose key stopped working.
+    func markNeedsPairingAgain(id: UUID) throws(SecretStorageError)
     #if DEBUG
     func adminToken(for id: UUID) throws(SecretStorageError) -> String?
     func setAdminToken(_ token: String, for id: UUID) throws(SecretStorageError)
@@ -104,6 +115,13 @@ public final class SecretStoragePairedWorkerStore: PairedWorkerStore {
             list.append(worker)
         }
         try write(list)
+    }
+
+    /// Flags a Worker whose key stopped working. Does nothing if it is not stored.
+    public func markNeedsPairingAgain(id: UUID) throws(SecretStorageError) {
+        guard var worker = try all().first(where: { $0.id == id }), !worker.isKeyLost else { return }
+        worker.needsPairingAgain = true
+        try save(worker)
     }
 
     public func remove(id: UUID) throws(SecretStorageError) {

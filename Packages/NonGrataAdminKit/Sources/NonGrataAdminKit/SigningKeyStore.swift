@@ -19,6 +19,9 @@ public enum KeyUse: Sendable, Equatable {
 public enum SigningKeyError: Error, Equatable, Sendable {
     /// No key with that tag (deleted, or never created on this device).
     case keyNotFound
+    /// The key exists but can never be used again: Face ID or Touch ID was re-enrolled, and a
+    /// `.biometryCurrentSet` key dies with the old enrollment. The Worker must be paired again.
+    case keyInvalidated
     /// The user cancelled Face ID / Touch ID, or it failed.
     case authenticationFailed
     /// No Secure Enclave on this device (for example an Intel Mac without T2, or the Simulator
@@ -64,6 +67,11 @@ public struct AuthenticationPrompts: Sendable {
         case .pairing: pairing
         }
     }
+}
+
+extension SigningKeyError {
+    /// The key is gone for good: only pairing again helps.
+    public var isKeyLost: Bool { self == .keyNotFound || self == .keyInvalidated }
 }
 
 /// When a read may reuse the last authentication: within `maxAge` (5 minutes by default) of it.

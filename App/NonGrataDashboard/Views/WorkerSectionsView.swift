@@ -12,7 +12,12 @@ struct WorkerSectionsView: View {
     var body: some View {
         @Bindable var model = model
         List(selection: $model.route) {
-            if session.isPending {
+            if session.isKeyLost {
+                Section {
+                    Label("Needs pairing again", systemImage: "key.slash")
+                        .foregroundStyle(.red)
+                }
+            } else if session.isPending {
                 Section {
                     Label("Waiting for approval", systemImage: "hourglass")
                         .foregroundStyle(.orange)
@@ -23,7 +28,7 @@ struct WorkerSectionsView: View {
                 appsContent
             }
             Section("Worker") {
-                if session.canManageDevices && !session.isPending && session.unusableReason == nil {
+                if session.canManageDevices && !session.isPending && !session.isKeyLost && session.unusableReason == nil {
                     Label("Devices", systemImage: "iphone.and.arrow.forward").tag(Route.devices)
                 }
                 Label("About This Worker", systemImage: "info.circle").tag(Route.worker)

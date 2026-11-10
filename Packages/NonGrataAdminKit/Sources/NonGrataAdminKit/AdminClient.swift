@@ -36,11 +36,21 @@ public final class AdminClient {
         return response.devices
     }
 
-    /// Revokes a device, permanently. A device may revoke itself.
-    public func revoke(deviceID: String) async throws {
+    /// Revokes a device, permanently. Any active device may revoke itself (a `read` one too);
+    /// revoking another needs the `admin` role. Idempotent: again, it answers the original time.
+    /// An unknown id is `AdminError.notFound`. The request has no body.
+    @discardableResult
+    public func revoke(deviceID: String) async throws -> RevokeResult {
         let path = "/v1/admin/devices/\(QueryEncoding.encode(deviceID))/revoke"
-        // The draft defines neither a request body nor the answer's: no body, any `200` is success.
-        _ = try await send(.post, path, use: .mutation)
+        return try decode(try await send(.post, path, use: .mutation))
+    }
+
+    /// The Worker-wide device events, newest first: every `pair` (approved; `note` is the
+    /// pairing's label) and `revoke`. That is `GET /v1/admin/log` without `app`.
+    public func deviceEvents(limit: Int? = nil, cursor: String? = nil) async throws -> Page<LogEntry> {
+        var query: [(String, String)] = []
+        Self.appendPaging(&query, limit: limit, cursor: cursor)
+        return try await get("/v1/admin/log", query)
     }
 
     // MARK: - Actions
@@ -87,6 +97,7 @@ public final class AdminClient {
         return try await get("/v1/admin/checks", query)
     }
 
+    /// One app's `ban` and `unban` actions, newest first.
     public func log(app: String, limit: Int? = nil, cursor: String? = nil) async throws -> Page<LogEntry> {
         var query = [("app", app)]
         Self.appendPaging(&query, limit: limit, cursor: cursor)

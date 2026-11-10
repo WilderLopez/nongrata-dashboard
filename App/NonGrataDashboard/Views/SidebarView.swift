@@ -73,7 +73,9 @@ private struct WorkerRow: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
                 HStack(spacing: 6) {
-                    if worker.isPending {
+                    if worker.isKeyLost {
+                        Badge(text: "Needs pairing again", color: .red)
+                    } else if worker.isPending {
                         Badge(text: "Waiting for approval", color: .orange)
                     } else if let role = worker.role {
                         Text(role.title)
@@ -85,7 +87,7 @@ private struct WorkerRow: View {
                 .foregroundStyle(.secondary)
             }
         } icon: {
-            Image(systemName: worker.isPending ? "hourglass" : "server.rack")
+            Image(systemName: worker.isKeyLost ? "key.slash" : worker.isPending ? "hourglass" : "server.rack")
         }
         .accessibilityElement(children: .combine)
     }

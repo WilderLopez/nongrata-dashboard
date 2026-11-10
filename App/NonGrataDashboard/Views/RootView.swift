@@ -30,6 +30,11 @@ struct RootView: View {
             AddWorkerView(initialLink: model.incomingLink)
                 .environment(model)
         }
+        .alert("NonGrata", isPresented: Binding(get: { model.notice != nil }, set: { if !$0 { model.notice = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(model.notice ?? "")
+        }
     }
 }
 
@@ -41,6 +46,8 @@ private struct DetailView: View {
         if let ref = model.selectedWorker, let session = model.session(for: ref) {
             if let reason = session.unusableReason {
                 ContentUnavailableView("Cannot Use This Worker", systemImage: "lock.slash", description: Text(reason))
+            } else if case .paired(let id) = ref, let worker = model.worker(id), worker.isKeyLost {
+                NeedsPairingAgainView(worker: worker)
             } else if case .paired(let id) = ref, let worker = model.worker(id), worker.isPending {
                 PendingApprovalView(worker: worker)
             } else if let route = model.route {
@@ -86,6 +93,34 @@ struct EmptyStateView: View {
                 .buttonStyle(.borderedProminent)
             Button("Try the Demo") { model.startDemo() }
                 .buttonStyle(.bordered)
+        }
+    }
+}
+
+/// A Worker whose key no longer works: what happened, and the way out.
+struct NeedsPairingAgainView: View {
+    @Environment(AppModel.self) private var model
+    let worker: PairedWorker
+    @State private var error: String?
+
+    var body: some View {
+        ContentUnavailableView {
+            Label("Needs Pairing Again", systemImage: "key.slash")
+        } description: {
+            Text("This device’s key for \(worker.host) no longer works. That happens when Face ID or Touch ID is set up again: the key only works with the enrollment it was made with. Remove the Worker here, revoke this device from the terminal with pnpm ng devices revoke, and pair again.")
+        } actions: {
+            Button("Remove and Pair Again") {
+                Task {
+                    do {
+                        try await model.remove(worker, revoke: false)
+                        model.isAddingWorker = true
+                    } catch {
+                        self.error = ErrorText.message(for: error)
+                    }
+                }
+            }
+            .buttonStyle(.borderedProminent)
+            if let error { Text(error).foregroundStyle(.red) }
         }
     }
 }

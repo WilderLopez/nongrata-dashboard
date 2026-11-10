@@ -9,9 +9,12 @@ import Security
 ///
 /// - The key is created with `.privateKeyUsage` plus `.biometryCurrentSet` (`.userPresence`
 ///   where there is no biometry), accessible only when unlocked, on this device only.
-/// - Reads reuse one authenticated `LAContext` for at most `policy.maxAge` (5 minutes).
-///   Mutations and the pairing proof evaluate a new context, so Face ID or Touch ID is asked
-///   every time.
+/// - Reads reuse one authenticated `LAContext` for at most `policy.maxAge` (5 minutes, the
+///   app's own timer; `endSession()` ends it when the app goes to the background). Mutations and
+///   the pairing proof evaluate a new context, so Face ID or Touch ID is asked every time.
+/// - `.biometryCurrentSet` kills the key when Face ID or Touch ID is re-enrolled. The store keeps
+///   the biometry enrollment state of the moment the key was made (in `stateStorage`) and, when
+///   it has changed, fails with `SigningKeyError.keyInvalidated` instead of a vague error.
 ///
 /// Not covered by `swift test`: it needs a Secure Enclave and a signed app. The pieces it relies
 /// on (DER conversion, reuse policy) are tested on their own.
@@ -20,11 +23,14 @@ public final class SecureEnclaveKeyStore: SigningKeyStore {
     private let prompts: AuthenticationPrompts
     private let policy: AuthenticationSessionPolicy
     private let now: () -> Date
+    private let stateStorage: (any SecretStorage)?
     private var session: (context: LAContext, authenticatedAt: Date)?
 
-    public init(prompts: AuthenticationPrompts, policy: AuthenticationSessionPolicy = .init(), now: @escaping () -> Date = Date.init) {
+    public init(prompts: AuthenticationPrompts, policy: AuthenticationSessionPolicy = .init(),
+                stateStorage: (any SecretStorage)? = nil, now: @escaping () -> Date = Date.init) {
         self.prompts = prompts
         self.policy = policy
+        self.stateStorage = stateStorage
         self.now = now
     }
 
@@ -74,6 +80,9 @@ public final class SecureEnclaveKeyStore: SigningKeyStore {
         guard let key = SecKeyCreateRandomKey(attributes as CFDictionary, &error) else {
             throw Self.isMissingEnclave(error) ? .unavailable : .system(Self.describe(error))
         }
+        if let state = Self.biometryState(of: LAContext()) {
+            try? stateStorage?.set(state, forKey: Self.stateKey(tag))
+        }
         return try Self.publicKeyData(of: key)
     }
 
@@ -83,6 +92,11 @@ public final class SecureEnclaveKeyStore: SigningKeyStore {
 
     public func sign(_ message: Data, tag: String, use: KeyUse) async throws(SigningKeyError) -> Data {
         let context = try await authenticatedContext(for: use)
+        let stored = try? stateStorage?.data(forKey: Self.stateKey(tag))
+        if BiometryEnrollment.hasChanged(stored: stored ?? nil, current: Self.biometryState(of: context)) {
+            endSession()
+            throw .keyInvalidated
+        }
         let key = try privateKey(tag: tag, context: context)
         var error: Unmanaged<CFError>?
         guard let der = SecKeyCreateSignature(key, .ecdsaSignatureMessageX962SHA256, message as CFData, &error) as Data? else {
@@ -100,6 +114,7 @@ public final class SecureEnclaveKeyStore: SigningKeyStore {
     }
 
     public func deleteKey(tag: String) throws(SigningKeyError) {
+        try? stateStorage?.removeData(forKey: Self.stateKey(tag))
         let status = SecItemDelete(Self.keyQuery(tag: tag) as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else {
             throw .system("SecItemDelete \(status)")
@@ -149,6 +164,17 @@ public final class SecureEnclaveKeyStore: SigningKeyStore {
         return item as! SecKey // swiftlint:disable:this force_cast (type checked above)
     }
 
+    private static func stateKey(_ tag: String) -> String { "biometry-state.\(tag)" }
+
+    /// The opaque hash of the current Face ID / Touch ID enrollment; `nil` without biometry.
+    private static func biometryState(of context: LAContext) -> Data? {
+        guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil) else { return nil }
+        if #available(iOS 18, macOS 15, *) {
+            return context.domainState.biometry.stateHash
+        }
+        return context.evaluatedPolicyDomainState
+    }
+
     private static func keyQuery(tag: String) -> [String: Any] {
         [
             kSecClass as String: kSecClassKey,
@@ -187,5 +213,14 @@ public final class SecureEnclaveKeyStore: SigningKeyStore {
 
     private static func isMissingEnclave(_ error: Unmanaged<CFError>?) -> Bool {
         code(error) == Int(errSecUnimplemented) || code(error) == Int(errSecNotAvailable)
+    }
+}
+
+/// Whether Face ID or Touch ID was re-enrolled since a key was made: both enrollment states are
+/// known and they differ. An unknown state (no biometry then or now) is not a change.
+public enum BiometryEnrollment {
+    public static func hasChanged(stored: Data?, current: Data?) -> Bool {
+        guard let stored, let current else { return false }
+        return stored != current
     }
 }
