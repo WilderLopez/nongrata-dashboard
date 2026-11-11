@@ -3,7 +3,8 @@
 import NonGrataAdminKit
 import SwiftUI
 
-/// The Worker, this device's access to it, the other paired devices, and the way out.
+/// The Worker and its apps, this device's access, the other paired devices, the Workers on this
+/// device, and the way out.
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     let session: WorkerSession
@@ -17,88 +18,80 @@ struct SettingsView: View {
         session.workerID.flatMap(model.worker)
     }
 
+    private var isReady: Bool {
+        !session.isPending && !session.isKeyLost && session.unusableReason == nil
+    }
+
     var body: some View {
         Form {
-            Section {
-                LabeledContent("Address") { CodeText(text: session.client.baseURL.absoluteString) }
+            Section("Worker") {
                 if session.isDemo {
-                    Text("Demo mode: sample data kept in memory. Nothing is sent anywhere.")
+                    Text("Sample data. Nothing is sent anywhere.")
                         .foregroundStyle(.secondary)
+                } else {
+                    LabeledContent("Address") { CodeText(text: session.client.baseURL.absoluteString) }
                 }
-                if !session.apps.isEmpty {
-                    LabeledContent("Apps") {
-                        Text(session.apps.map(\.name).joined(separator: ", "))
-                            .multilineTextAlignment(.trailing)
-                    }
+                ForEach(session.apps) { app in
+                    LabeledContent(app.name) { AppModeText(app: app) }
                 }
-                NavigationLink(value: Destination.workers) {
-                    LabeledContent("Workers on this device") { Text(model.workerRefs.count.formatted()) }
-                }
-            } header: {
-                Text("Worker")
             }
 
             Section {
-                if let role = session.role {
-                    LabeledContent("Access") {
-                        VStack(alignment: .trailing) {
-                            Text(role.title)
-                            Text(role.explanation).font(.caption).foregroundStyle(.secondary)
-                        }
+                if let me { LabeledContent("Name", value: me.name) }
+                LabeledContent("Access") {
+                    if let role = session.role { Text(role.title) } else { Text("Admin token (debug builds only)") }
+                }
+                if let error { ErrorBanner(message: error) }
+                if session.canManageDevices && isReady {
+                    NavigationLink(value: Destination.devices) {
+                        Label("Paired Devices", systemImage: "iphone.and.arrow.forward")
                     }
-                } else {
-                    LabeledContent("Access") { Text("Admin token (debug builds only)") }
-                }
-                if let me {
-                    LabeledContent("Name", value: me.name)
-                    LabeledContent("Paired") { Text(me.createdAt, format: .dateTime.day().month().year()) }
-                }
-                if let error {
-                    ErrorBanner(message: error)
                 }
             } header: {
                 Text("This device")
             } footer: {
                 if session.role != nil {
-                    Text("Requests are signed with a key in this device’s Secure Enclave. Face ID or Touch ID is asked before every ban, unban or revoke.")
+                    Text("Every ban, unban or revoke is confirmed with Face ID or Touch ID.")
                 }
             }
 
-            if session.canManageDevices && !session.isPending && !session.isKeyLost && session.unusableReason == nil {
-                Section {
-                    NavigationLink(value: Destination.devices) {
-                        Label("Paired Devices", systemImage: "iphone.and.arrow.forward")
+            Section("Workers") {
+                if let storageError = model.storageError {
+                    ErrorBanner(message: storageError) { model.reload() }
+                }
+                ForEach(model.workerRefs, id: \.self) { ref in
+                    Button {
+                        model.selectedWorker = ref
+                    } label: {
+                        WorkerRow(ref: ref, isSelected: model.selectedWorker == ref)
                     }
-                } footer: {
-                    Text("Every phone, tablet and Mac that can administer this Worker, and the history of pairings.")
+                    .buttonStyle(.plain)
+                }
+                Button("Add a Worker…", systemImage: "qrcode.viewfinder") { model.isAddingWorker = true }
+                if !model.isDemoActive {
+                    Button("Explore Sample Data", systemImage: "tray.full") { model.startDemo() }
                 }
             }
 
             Section {
                 if session.isDemo {
-                    Button("End Demo") { model.endDemo() }
+                    Button("End Sample Data", role: .destructive) { model.endDemo() }
                 } else if worker != nil {
                     Button("Remove This Worker…", role: .destructive) { isConfirmingRemove = true }
-                }
-            } footer: {
-                if !session.isDemo && session.role != nil {
-                    Text("Removing revokes this device in the Worker and deletes its key. To use the Worker again, pair again from the terminal.")
                 }
             }
 
             Section {
                 LabeledContent("Version", value: Self.version)
                 Link("NonGrata on GitHub", destination: URL(string: "https://github.com/WilderLopez/nongrata")!)
-            } header: {
-                Text("About")
             } footer: {
-                Text("NonGrata Dashboard talks only to your Worker. No account, no server of ours, no analytics.")
+                Text("This app talks only to your Worker. No account, no analytics.")
             }
         }
         .formStyle(.grouped)
         .navigationTitle("Settings")
         .task {
-            guard session.role != nil, !session.isPending, session.unusableReason == nil else { return }
+            guard session.role != nil, isReady else { return }
             do {
                 me = try await session.client.me()
             } catch is CancellationError {
@@ -109,7 +102,7 @@ struct SettingsView: View {
         .confirmationDialog("Remove \(session.title)?", isPresented: $isConfirmingRemove, titleVisibility: .visible) {
             Button("Remove", role: .destructive) { Task { await remove(revoke: true) } }
         } message: {
-            Text("You will confirm with Face ID, Touch ID or your passcode.")
+            Text("This device is revoked in the Worker and its key is deleted. To use it again, pair again.")
         }
         .alert("Could Not Revoke This Device", isPresented: Binding(get: { revokeFailure != nil }, set: { if !$0 { revokeFailure = nil } })) {
             Button("Remove From This Device Only", role: .destructive) { Task { await remove(revoke: false) } }
@@ -135,61 +128,20 @@ struct SettingsView: View {
     }
 }
 
-/// The Workers paired with this device: switch, add, remove.
-struct WorkersView: View {
-    @Environment(AppModel.self) private var model
-    @State private var removing: PairedWorker?
-    @State private var error: String?
+/// An app's mode in a word or two, and a missing DeviceCheck key.
+private struct AppModeText: View {
+    let app: AppEntry
 
     var body: some View {
-        @Bindable var model = model
-        List {
-            if let storageError = model.storageError {
-                ErrorBanner(message: storageError) { model.reload() }
+        VStack(alignment: .trailing, spacing: 2) {
+            switch app.enforce {
+            case true?: Text("Blocking")
+            case false?: Text("Observation").foregroundStyle(.orange)
+            case nil: Text("Unknown")
             }
-            Section {
-                ForEach(model.workerRefs, id: \.self) { ref in
-                    Button {
-                        model.selectedWorker = ref
-                    } label: {
-                        WorkerRow(ref: ref, isSelected: model.selectedWorker == ref)
-                    }
-                    .buttonStyle(.plain)
-                    .swipeActions {
-                        if case .paired(let id) = ref, let worker = model.worker(id) {
-                            Button("Remove", role: .destructive) { removing = worker }
-                        } else if ref == .demo {
-                            Button("End Demo", role: .destructive) { model.endDemo() }
-                        }
-                    }
-                }
-            } footer: {
-                Text("Most people have one Worker. A second one is useful for a separate deployment, for example a staging Worker.")
+            if app.devicecheck == false {
+                Text("No DeviceCheck").font(.caption).foregroundStyle(.orange)
             }
-            Section {
-                Button("Add a Worker…", systemImage: "qrcode.viewfinder") { model.isAddingWorker = true }
-                if !model.isDemoActive {
-                    Button("Try the Demo", systemImage: "theatermasks") { model.startDemo() }
-                }
-            }
-            if let error {
-                Section { ErrorBanner(message: error) }
-            }
-        }
-        .navigationTitle("Workers")
-        .confirmationDialog("Remove \(removing?.host ?? "")?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
-                            titleVisibility: .visible, presenting: removing) { worker in
-            Button("Remove", role: .destructive) {
-                Task {
-                    do {
-                        try await model.remove(worker, revoke: worker.role != nil)
-                    } catch {
-                        self.error = ErrorText.message(for: error)
-                    }
-                }
-            }
-        } message: { _ in
-            Text("This device is revoked in the Worker and its key is deleted. You will confirm with Face ID, Touch ID or your passcode.")
         }
     }
 }
@@ -206,9 +158,11 @@ private struct WorkerRow: View {
                     Text(model.title(of: ref))
                         .lineLimit(1)
                         .truncationMode(.middle)
-                    subtitle
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    if let subtitle {
+                        subtitle
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
             } icon: {
                 Image(systemName: symbol)
@@ -230,24 +184,16 @@ private struct WorkerRow: View {
     }
 
     private var symbol: String {
-        guard let worker else { return "theatermasks" }
+        guard let worker else { return "tray.full" }
         return worker.isKeyLost ? "key.slash" : worker.isPending ? "hourglass" : "server.rack"
     }
 
-    @ViewBuilder
-    private var subtitle: some View {
-        if let worker {
-            if worker.isKeyLost {
-                Text("Needs pairing again").foregroundStyle(.red)
-            } else if worker.isPending {
-                Text("Waiting for approval").foregroundStyle(.orange)
-            } else if let role = worker.role {
-                Text(role.title)
-            } else {
-                Text("Admin token (debug)")
-            }
-        } else {
-            Text("Sample data, nothing is sent")
-        }
+    /// Only the states that need attention.
+    private var subtitle: Text? {
+        guard let worker else { return nil }
+        if worker.isKeyLost { return Text("Needs pairing again").foregroundStyle(.red) }
+        if worker.isPending { return Text("Waiting for approval").foregroundStyle(.orange) }
+        if worker.role == nil { return Text("Admin token (debug)") }
+        return nil
     }
 }

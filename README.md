@@ -15,7 +15,8 @@ It talks only to your Worker. There is no account, no server of ours and no anal
 > **Status: first version.** Pairing follows NonGrata's
 > [DEVICE-PAIRING.md](https://github.com/WilderLopez/nongrata/blob/main/docs/DEVICE-PAIRING.md).
 > It needs a Worker version that supports pairing, which is **not released yet**. Until then you
-> can try every screen in demo mode, and debug builds can connect with the Worker's admin token.
+> can try every screen with the sample data, and debug builds can connect with the Worker's admin
+> token.
 
 ## Screenshots
 
@@ -41,23 +42,22 @@ It talks only to your Worker. There is no account, no server of ours and no anal
 
 ## Features
 
-- **Home**: a support-code field that opens the device straight away, a status card (blocking on
-  or observation mode, Apple DeviceCheck on or off), the number of bans, and what was blocked
-  recently. One Worker and one app need no choosing; with several, the app name in the title is
-  a menu and Settings lists the Workers.
-- **Device**: by support code. Blocked, allowed, or unban pending, with its last 30 days and one
-  button to unban it (the whole device: its DeviceCheck flag and every identifier it carries).
+- **Home**: one field that finds a device by its support code or its install ID, whether blocking
+  is on, and the devices blocked lately. One Worker and one app need no choosing; with several,
+  the app name in the title is a menu and Settings lists the Workers.
+- **Device**: blocked, allowed, banned or unban pending, its last checks, and one button: unban
+  the whole device, or ban it when it was found by its install ID.
 - **Banned**: the list, with plain names for the kinds ("Device (idfv)", "Install", "iCloud
-  account", "User ID"), "Automatic" for bans the Worker spread, search and filters, swipe to
-  unban, and a detail sheet with the hash.
-- **Ban or look up an identifier**: a value from your backend or logs, or its hash; then ban or
-  unban it.
-- **Activity**: blocked devices, all checks, and the changes administrators made, in one place.
-- **Settings**: the Worker's address, this device's access, the paired devices (with revoke and
-  the history of pairings), the other Workers, and removing the Worker from this device.
+  account", "User ID"), "Automatic" for bans the Worker spread, search, filters and swipe to
+  unban. Devices unbanned by support code show on top until their next check, when their
+  automatic bans go away.
+- **Look up an identifier**: a value from your backend or logs, or its hash; then ban or unban it.
+- **Activity**: blocked devices, all checks, and the changes administrators made.
+- **Settings**: the Worker and its apps, this device's access, the paired devices (with revoke and
+  the history of pairings), the Workers on this device, and removing the Worker.
 - On iPhone, one navigation stack. On iPad and Mac, a short sidebar (Home, Banned, Activity,
   Settings).
-- **Demo mode** with sample data, from the first screen ("Try the Demo"). Nothing is sent.
+- **Sample data**, from the first screen ("Explore Sample Data"). Nothing is sent.
 - English and Spanish, Dynamic Type, VoiceOver labels, dark mode. Apple frameworks only, no
   third-party dependencies.
 
@@ -65,7 +65,7 @@ It talks only to your Worker. There is no account, no server of ours and no anal
 
 - Xcode with Swift 6 (Xcode 16 or later) and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 - iOS 17, iPadOS 17 or macOS 14. On a Mac, Apple silicon or a T2 chip (for the Secure Enclave).
-- A NonGrata Worker that supports pairing (not released yet), or demo mode.
+- A NonGrata Worker that supports pairing (not released yet), or the sample data.
 
 ## Build
 
@@ -92,7 +92,7 @@ Team ID, bundle ID or Worker address out of the repo.
 
 ### Trying it before pairing is released
 
-- **Demo mode**: "Try the Demo" on the first screen.
+- **Sample data**: "Explore Sample Data" on the first screen.
 - **Debug builds only**: Connect a Worker → "Connect With Admin Token". The token can do
   everything in that Worker, so this screen does not exist in release builds. Older Workers cannot
   list their apps, so you type the app names too.

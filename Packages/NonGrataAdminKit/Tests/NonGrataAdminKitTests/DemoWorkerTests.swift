@@ -53,6 +53,18 @@ struct DemoWorkerTests {
         #expect(try await c.me().status == .active)
     }
 
+    @Test("A device unbanned by ref stays pending until it checks in")
+    func pendingUnbans() async throws {
+        let c = client
+        let seeded = try await c.pendingUnbans(app: "myapp")
+        #expect(seeded.count == 1)
+        _ = try await c.unban(UnbanRequest(app: "myapp", ref: "7f3a9c21"))
+        _ = try await c.unban(UnbanRequest(app: "myapp", kind: .idfv, identifier: .value("E621E1F8")))
+        let pending = try await c.pendingUnbans(app: "myapp")
+        #expect(pending.map(\.ref) == ["7F3A9C21"] + seeded.map(\.ref))
+        #expect(try await c.pendingUnbans(app: "myapp_beta").count == 1)
+    }
+
     @Test("Answers errors like a Worker")
     func errors() async {
         let c = client

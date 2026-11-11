@@ -3,43 +3,56 @@
 import NonGrataAdminKit
 import SwiftUI
 
-/// One device, found by the support code its suspended screen shows: is it blocked, and the
-/// button to unban it.
+/// One device, found by the support code its suspended screen shows (or by its install ID): is
+/// it blocked, and the one button that changes that.
 struct DeviceView: View {
     let session: WorkerSession
     let ref: String
+    /// The hash of its install ID, when it was found by it: then it can be banned too.
+    var installHash: String?
 
     @State private var result: RefLookup?
+    /// The install ID's row in the ban list, when `installHash` is known and it is banned.
+    @State private var installBan: Ban?
     @State private var error: String?
     @State private var isLoading = false
     @State private var isConfirmingUnban = false
-    @State private var isUnbanning = false
-    @State private var unbanError: String?
+    @State private var isWorking = false
+    @State private var actionError: String?
+    @State private var banTarget: BanTarget?
 
     private var app: String? { session.currentApp?.name }
 
     var body: some View {
         List {
             Section {
-                VStack(spacing: 10) {
+                VStack(spacing: 8) {
                     SupportCodeText(ref: ref, font: .system(.largeTitle, design: .monospaced).weight(.semibold))
                         .textSelection(.enabled)
                     if let result {
-                        StatusLine(status: status(of: result))
+                        let status = status(of: result)
+                        Label(status.title, systemImage: status.symbol)
+                            .font(.headline)
+                            .foregroundStyle(status.color)
+                        Text(status.detail)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                        if status.isBlocked, let last = result.checks.first, let why = CheckRow.reason(last) {
+                            why.font(.caption).foregroundStyle(.secondary)
+                        }
                     } else if isLoading {
                         ProgressView()
                     }
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
-            } footer: {
-                if let result { Text(status(of: result).detail) }
+                .padding(.vertical, 8)
             }
             if let error {
                 Section { ErrorBanner(message: error) { Task { await load() } } }
             }
             if let result {
-                if session.canModify { unbanSection(result) }
+                if session.canModify, let action = action(for: result) { actionSection(action) }
                 checksSection(result)
             }
         }
@@ -47,66 +60,58 @@ struct DeviceView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .toolbar {
-            ToolbarItem(placement: .automatic) {
-                Button("Copy Code", systemImage: "doc.on.doc") { Clipboard.copy(ref) }
-            }
-        }
         .task(id: "\(app ?? "")#\(session.changeCount)") { await load() }
         .refreshable { await load() }
         .confirmationDialog("Unban this device?", isPresented: $isConfirmingUnban, titleVisibility: .visible) {
             Button("Unban") { Task { await unban() } }
         } message: {
-            Text("The device is let back in the next time it opens the app, and every identifier it carries leaves the ban list. You will confirm with Face ID, Touch ID or your passcode.")
+            Text("It gets back in the next time it opens the app.")
         }
+        .sheet(item: $banTarget) { BanSheet(session: session, target: $0) }
     }
 
     // MARK: Sections
 
+    private enum Action { case ban, unban }
+
+    /// Unban whatever keeps it out; ban it when it is in and its install ID is known.
+    private func action(for result: RefLookup) -> Action? {
+        let status = status(of: result)
+        if status.isPendingUnban { return nil }
+        if status.isBlocked { return .unban }
+        return installHash == nil ? nil : .ban
+    }
+
     @ViewBuilder
-    private func unbanSection(_ result: RefLookup) -> some View {
+    private func actionSection(_ action: Action) -> some View {
         Section {
-            if isUnbanning {
-                HStack { Spacer(); ProgressView(); Spacer() }
-            } else if result.unban != nil, result.unban?.consumedAt == nil {
-                Label("Unban pending", systemImage: "clock.badge.checkmark")
-                    .foregroundStyle(.secondary)
+            if isWorking {
+                ProgressView().frame(maxWidth: .infinity)
             } else {
-                Button {
-                    isConfirmingUnban = true
-                } label: {
-                    Label("Unban This Device", systemImage: "lock.open")
-                        .frame(maxWidth: .infinity)
+                switch action {
+                case .unban:
+                    ProminentRowButton(action: { isConfirmingUnban = true }) {
+                        Label("Unban This Device", systemImage: "lock.open")
+                    }
+                case .ban:
+                    Button("Ban This Device…", systemImage: "nosign", role: .destructive) {
+                        if let installHash { banTarget = BanTarget(kind: .install, identifier: .hash(installHash)) }
+                    }
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
             }
-            if let unbanError {
-                ErrorBanner(message: unbanError)
-            }
-        } footer: {
-            if result.unban == nil || result.unban?.consumedAt != nil {
-                Text("Unbanning works even if this device is not on the list anymore: it also clears Apple’s DeviceCheck flag.")
+            if let actionError {
+                ErrorBanner(message: actionError)
             }
         }
     }
 
-    @ViewBuilder
     private func checksSection(_ result: RefLookup) -> some View {
-        Section {
+        Section("Recent checks") {
             if result.checks.isEmpty {
-                Text("No activity from this device in the last 30 days.")
+                Text("None in the last 30 days.")
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(result.checks) { CheckRow(check: $0, showsRef: false) }
-            }
-        } header: {
-            Text("Recent checks")
-        } footer: {
-            if result.checks.isEmpty {
-                Text("If the user was blocked recently, check the code: it is 8 letters and digits, and belongs to one app.")
             }
         }
     }
@@ -118,16 +123,9 @@ struct DeviceView: View {
         var symbol: String
         var color: Color
         var detail: LocalizedStringKey
-    }
-
-    private struct StatusLine: View {
-        let status: Status
-
-        var body: some View {
-            Label(status.title, systemImage: status.symbol)
-                .font(.headline)
-                .foregroundStyle(status.color)
-        }
+        /// Something keeps it out (or would, in observation mode): Unban is the action.
+        var isBlocked = false
+        var isPendingUnban = false
     }
 
     private func status(of result: RefLookup) -> Status {
@@ -136,25 +134,32 @@ struct DeviceView: View {
         if let unban = result.unban,
            unban.consumedAt == nil || result.checks.first.map({ $0.createdAt <= unban.consumedAt! }) ?? true
         {
-            if let consumed = unban.consumedAt {
+            guard let consumed = unban.consumedAt else {
+                return Status(title: "Unban pending", symbol: "clock.badge.checkmark", color: .orange,
+                              detail: "It gets back in the next time it opens the app. Its automatic bans are removed then.",
+                              isPendingUnban: true)
+            }
+            if installBan == nil {
                 let when = consumed.formatted(.relative(presentation: .named))
                 return Status(title: "Unbanned", symbol: "checkmark.circle.fill", color: .green,
                               detail: "The unban took effect \(when).")
             }
-            return Status(title: "Unban pending", symbol: "clock.badge.checkmark", color: .orange,
-                          detail: "The device will be let in the next time it opens the app.")
         }
-        guard let last = result.checks.first else {
+        let last = result.checks.first
+        if installBan != nil, last?.blocked != true {
+            return Status(title: "Banned", symbol: "nosign", color: .red,
+                          detail: "Blocked from the next time it opens the app.", isBlocked: true)
+        }
+        guard let last else {
+            // Without its install ID nothing says it is free: Unban also clears Apple's flag.
             return Status(title: "No recent activity", symbol: "questionmark.circle", color: .secondary,
-                          detail: "This device has not checked in during the last 30 days.")
+                          detail: "No checks in the last 30 days.", isBlocked: installHash == nil)
         }
         let when = last.createdAt.formatted(.relative(presentation: .named))
         if last.blocked {
-            return Status(title: "Blocked", symbol: "nosign", color: .red,
-                          detail: "Last blocked \(when).")
+            return Status(title: "Blocked", symbol: "nosign", color: .red, detail: "Last blocked \(when).", isBlocked: true)
         }
-        return Status(title: "Allowed", symbol: "checkmark.circle", color: .green,
-                      detail: "Not blocked. Last seen \(when).")
+        return Status(title: "Allowed", symbol: "checkmark.circle", color: .green, detail: "Last seen \(when).")
     }
 
     // MARK: Actions
@@ -164,7 +169,11 @@ struct DeviceView: View {
         isLoading = true
         defer { isLoading = false }
         do {
-            result = try await session.client.lookup(app: app, ref: ref)
+            async let lookup = session.client.lookup(app: app, ref: ref)
+            if let installHash {
+                installBan = try await session.client.lookup(app: app, kind: .install, identifier: .hash(installHash)).banned
+            }
+            result = try await lookup
             error = nil
         } catch is CancellationError {
         } catch {
@@ -172,18 +181,21 @@ struct DeviceView: View {
         }
     }
 
+    /// The full unban, by support code; with the install hash too when it is known, so that row
+    /// leaves the list at once.
     private func unban() async {
         guard let app else { return }
-        isUnbanning = true
-        defer { isUnbanning = false }
+        isWorking = true
+        defer { isWorking = false }
         do {
-            _ = try await session.client.unban(UnbanRequest(app: app, ref: ref))
-            unbanError = nil
+            let request = installHash.map { UnbanRequest(app: app, ref: ref, kind: .install, identifier: .hash($0)) }
+                ?? UnbanRequest(app: app, ref: ref)
+            _ = try await session.client.unban(request)
+            actionError = nil
             session.noteChange()
-            await load()
         } catch is CancellationError {
         } catch {
-            unbanError = ErrorText.message(for: error)
+            actionError = ErrorText.message(for: error)
         }
     }
 }

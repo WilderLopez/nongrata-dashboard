@@ -105,33 +105,21 @@ extension EnvironmentValues {
     }
 }
 
-/// A row that opens a top-level section: pushed on iPhone, selected in the sidebar elsewhere.
-struct SectionLink<Label: View>: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.usesSidebar) private var usesSidebar
-    let section: Pane
-    let destination: Destination
-    @ViewBuilder let label: () -> Label
-
-    var body: some View {
-        if usesSidebar {
-            Button {
-                model.section = section
-            } label: {
-                HStack {
-                    label()
+extension View {
+    /// The keyboard goes away when the list is dragged and with a button above it, as well as
+    /// when the field is submitted. `dismiss` clears the screen's focus.
+    func hidesKeyboard(_ dismiss: @escaping () -> Void) -> some View {
+        #if os(iOS)
+        scrollDismissesKeyboard(.interactively)
+            .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.tertiary)
-                        .accessibilityHidden(true)
+                    Button("Hide Keyboard", systemImage: "keyboard.chevron.compact.down", action: dismiss)
                 }
-                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-        } else {
-            NavigationLink(value: destination, label: label)
-        }
+        #else
+        self
+        #endif
     }
 }
 
@@ -341,8 +329,6 @@ struct WhenText: View {
 struct CheckRow: View {
     let check: Check
     var showsRef = true
-    /// How many checks of this device the row stands for, when the list groups them.
-    var count = 1
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
@@ -355,17 +341,9 @@ struct CheckRow: View {
                     SupportCodeText(ref: ref, font: .system(.subheadline, design: .monospaced))
                         .foregroundStyle(.secondary)
                 }
-                if check.blocked, let why = reason {
-                    why.font(.caption).foregroundStyle(.secondary)
-                }
             }
             Spacer()
-            VStack(alignment: .trailing, spacing: 3) {
-                WhenText(date: check.createdAt)
-                if count > 1 {
-                    Text("\(count) checks").font(.caption).foregroundStyle(.secondary)
-                }
-            }
+            WhenText(date: check.createdAt)
         }
         .accessibilityElement(children: .combine)
     }
@@ -377,14 +355,47 @@ struct CheckRow: View {
         return verdict + Text(verbatim: " · ").foregroundStyle(.secondary) + intent.foregroundStyle(.secondary)
     }
 
-    /// Why it was blocked, for the curious: the list, Apple's flag, or both.
-    private var reason: Text? {
+    /// Why a check was blocked: the list, Apple's flag, or both.
+    static func reason(_ check: Check) -> Text? {
+        guard check.blocked else { return nil }
         switch (check.matched, check.bit0 == true) {
-        case (true, true): Text("On the ban list and flagged at Apple")
-        case (true, false): Text("On the ban list")
-        case (false, true): Text("Flagged at Apple (DeviceCheck)")
-        case (false, false): nil
+        case (true, true): return Text("On the ban list and flagged at Apple")
+        case (true, false): return Text("On the ban list")
+        case (false, true): return Text("Flagged at Apple (DeviceCheck)")
+        case (false, false): return nil
         }
+    }
+}
+
+/// One blocked device in a list: its support code, what its app was doing the last time, when,
+/// and how many of the listed checks are its.
+struct BlockedDeviceRow: View {
+    let device: DeviceActivity
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Image(systemName: "nosign")
+                .foregroundStyle(.red)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                if let ref = device.latest.ref {
+                    SupportCodeText(ref: ref)
+                } else {
+                    Text("Blocked").fontWeight(.medium)
+                }
+                if let intent = CheckIntent.title(device.latest.intent) {
+                    intent.font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Spacer()
+            VStack(alignment: .trailing, spacing: 3) {
+                WhenText(date: device.latest.createdAt)
+                if device.count > 1 {
+                    Text("\(device.count) checks").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

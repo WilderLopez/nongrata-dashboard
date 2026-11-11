@@ -4,7 +4,7 @@ import Foundation
 import NonGrataAdminKit
 import Observation
 
-/// Which Worker the app shows: a paired one, or the demo.
+/// Which Worker the app shows: a paired one, or the sample data (`DemoWorker`).
 enum WorkerRef: Hashable {
     case paired(UUID)
     case demo
@@ -31,14 +31,13 @@ enum Destination: Hashable {
     case bans
     case activity
     case settings
-    /// One device, by its support code.
-    case device(ref: String)
-    /// Look up, ban or unban one identifier.
+    /// One device, by its support code. With the hash of its install ID when that is how it was
+    /// found, so it can be banned too.
+    case device(ref: String, installHash: String? = nil)
+    /// Look up, ban or unban an identifier of another type (iCloud, user ID…).
     case identifier
     /// The devices paired with the Worker and their history.
     case devices
-    /// The Workers paired with this device.
-    case workers
 }
 
 /// The app's state: the paired Workers, which one is shown, navigation, and one session per
@@ -149,7 +148,7 @@ final class AppModel {
 
     func title(of ref: WorkerRef) -> String {
         switch ref {
-        case .demo: String(localized: "Demo Worker")
+        case .demo: String(localized: "Sample Data")
         case .paired(let id): worker(id)?.host ?? ""
         }
     }

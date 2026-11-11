@@ -15,6 +15,8 @@ struct IdentifierView: View {
     @State private var isLoading = false
     @State private var banTarget: BanTarget?
     @State private var unbanTarget: UnbanTarget?
+    @State private var outcome: String?
+    @FocusState private var isFocused: Bool
 
     private var app: String? { session.currentApp?.name }
 
@@ -30,37 +32,32 @@ struct IdentifierView: View {
                 Picker("Type", selection: $kind) {
                     ForEach(IdentifierKind.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
                 }
-                TextField(byHash ? "Hash" : "Value", text: $text, axis: .vertical)
-                    .font(.system(.body, design: .monospaced))
-                    .lineLimit(1...4)
-                    .autocorrectionDisabled()
-                    #if os(iOS)
-                    .textInputAutocapitalization(.never)
-                    #endif
-                    .onSubmit { Task { await lookUp() } }
-                Toggle("I have the hash, not the value", isOn: $byHash)
-            } footer: {
-                if byHash {
-                    Text("The 64-character hash, as it appears in the ban list or the Worker’s logs.")
-                } else {
-                    ValueFooter(kind: kind, text: text)
-                }
-            }
-            Section {
-                Button {
-                    Task { await lookUp() }
-                } label: {
+                HStack {
+                    TextField(byHash ? "Hash" : "Value", text: $text)
+                        .font(.system(.body, design: .monospaced))
+                        .focused($isFocused)
+                        .autocorrectionDisabled()
+                        #if os(iOS)
+                        .textInputAutocapitalization(.never)
+                        .submitLabel(.search)
+                        #endif
+                        .onSubmit { Task { await lookUp() } }
                     if isLoading {
-                        ProgressView().frame(maxWidth: .infinity)
+                        ProgressView()
                     } else {
-                        Text("Look Up").frame(maxWidth: .infinity)
+                        Button {
+                            Task { await lookUp() }
+                        } label: {
+                            Image(systemName: "arrow.right.circle.fill").font(.title2)
+                        }
+                        .buttonStyle(.borderless)
+                        .disabled(input == nil)
+                        .accessibilityLabel("Look Up")
                     }
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .disabled(input == nil || isLoading)
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
+                Toggle("I have the hash, not the value", isOn: $byHash)
+            } footer: {
+                IdentifierFooter(kind: kind, text: text, byHash: byHash)
             }
             if let error {
                 Section { ErrorBanner(message: error) }
@@ -72,30 +69,28 @@ struct IdentifierView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .toolbar {
-            if session.canModify {
-                ToolbarItem(placement: .primaryAction) {
-                    Button("Ban…", systemImage: "nosign") {
-                        banTarget = BanTarget(kind: kind, identifier: input)
-                    }
-                }
-            }
-        }
-        .onChange(of: kind) { result = nil }
-        .onChange(of: byHash) { result = nil }
-        .onChange(of: text) { result = nil }
+        .hidesKeyboard { isFocused = false }
+        .onChange(of: kind) { clear() }
+        .onChange(of: byHash) { clear() }
+        .onChange(of: text) { clear() }
         .sheet(item: $banTarget, onDismiss: refresh) { BanSheet(session: session, target: $0) }
-        .sheet(item: $unbanTarget, onDismiss: refresh) { UnbanSheet(session: session, target: $0) }
+        .confirmationDialog(Unbanning.title(unbanTarget, app: app),
+                            isPresented: Binding(get: { unbanTarget != nil }, set: { if !$0 { unbanTarget = nil } }),
+                            titleVisibility: .visible, presenting: unbanTarget) { target in
+            Button("Unban") { Task { await unban(target) } }
+        } message: { target in
+            Unbanning.message(target, app: app)
+        }
     }
 
     @ViewBuilder
     private func resultSection(_ result: HashLookup) -> some View {
         Section {
-            if let ban = result.banned {
-                Label("This identifier is banned", systemImage: "nosign")
-                    .font(.headline)
+            if let outcome {
+                Label(outcome, systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+            } else if let ban = result.banned {
+                Label("Banned \(Text(ban.createdAt, format: .relative(presentation: .named)))", systemImage: "nosign")
                     .foregroundStyle(.red)
-                LabeledContent("Since") { Text(ban.createdAt, format: .dateTime.day().month().year().hour().minute()) }
                 LabeledContent("Origin") { Text(ban.reason.title) }
                 if let note = ban.note, !note.isEmpty {
                     LabeledContent("Note", value: note)
@@ -107,29 +102,30 @@ struct IdentifierView: View {
                 }
             } else {
                 Label("Not banned", systemImage: "checkmark.circle")
-                    .font(.headline)
                     .foregroundStyle(.green)
                 if session.canModify {
-                    Button("Ban…", systemImage: "nosign") {
+                    Button("Ban…", systemImage: "nosign", role: .destructive) {
                         banTarget = BanTarget(kind: kind, identifier: .hash(result.hash))
                     }
                 }
             }
             if kind == .install, let ref = SupportCode.ref(installHash: result.hash) {
-                NavigationLink(value: Destination.device(ref: ref)) {
+                NavigationLink(value: Destination.device(ref: ref, installHash: result.hash)) {
                     LabeledContent("Device") { SupportCodeText(ref: ref, font: .system(.body, design: .monospaced)) }
                 }
             }
-        } header: {
-            Text("Result")
-        } footer: {
-            VStack(alignment: .leading, spacing: 4) {
-                if let ban = result.banned { Text(ban.reason.explanation) }
-                Text(verbatim: "SHA-256: \(result.hash)")
-                    .font(.system(.caption2, design: .monospaced))
-                    .textSelection(.enabled)
+            DisclosureGroup("Hash") {
+                CodeText(text: result.hash)
+                    .contextMenu {
+                        Button("Copy Hash", systemImage: "doc.on.doc") { Clipboard.copy(result.hash) }
+                    }
             }
         }
+    }
+
+    private func clear() {
+        result = nil
+        outcome = nil
     }
 
     private func refresh() {
@@ -137,12 +133,25 @@ struct IdentifierView: View {
     }
 
     private func lookUp() async {
-        guard let app, let input else { return }
+        guard let app, let input, !isLoading else { return }
+        isFocused = false
         isLoading = true
         defer { isLoading = false }
         do {
             result = try await session.client.lookup(app: app, kind: kind, identifier: input)
+            outcome = nil
             error = nil
+        } catch is CancellationError {
+        } catch {
+            self.error = ErrorText.message(for: error)
+        }
+    }
+
+    private func unban(_ target: UnbanTarget) async {
+        do {
+            let message = try await Unbanning.run(target, in: session)
+            await lookUp()
+            outcome = message
         } catch is CancellationError {
         } catch {
             self.error = ErrorText.message(for: error)

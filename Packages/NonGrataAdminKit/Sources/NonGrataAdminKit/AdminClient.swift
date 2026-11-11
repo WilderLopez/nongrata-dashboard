@@ -104,6 +104,28 @@ public final class AdminClient {
         return try await get("/v1/admin/log", query)
     }
 
+    /// The devices unbanned by support code that have not checked in since, newest first. Their
+    /// automatic bans stay on the list until they do: only then does the Worker learn which
+    /// hashes are theirs. Reads the newest `logLimit` log entries and looks up at most
+    /// `maxDevices` of the support codes unbanned there.
+    public func pendingUnbans(app: String, logLimit: Int = 50, maxDevices: Int = 5) async throws -> [PendingUnban] {
+        var seen: Set<String> = []
+        var refs: [String] = []
+        for entry in try await log(app: app, limit: logLimit).items where entry.action == .unban {
+            guard let ref = entry.ref, seen.insert(ref).inserted else { continue }
+            refs.append(ref)
+            if refs.count == maxDevices { break }
+        }
+        var pending: [PendingUnban] = []
+        for ref in refs {
+            let found = try await lookup(app: app, ref: ref)
+            if let unban = found.unban, unban.consumedAt == nil {
+                pending.append(PendingUnban(ref: ref, scheduledAt: unban.createdAt))
+            }
+        }
+        return pending
+    }
+
     // MARK: - Plumbing
 
     private static func appendPaging(_ query: inout [(String, String)], limit: Int?, cursor: String?) {

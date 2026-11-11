@@ -83,17 +83,12 @@ private struct SidebarView: View {
         // iOS wants an optional selection; a tap outside the rows must not clear it.
         let selection = Binding<Pane?>(get: { model.section }, set: { if let pane = $0 { model.section = pane } })
         List(selection: selection) {
-            if model.workerRefs.count > 1 {
-                Section { WorkerPickerRow() }
-            }
-            Section {
-                Label("Home", systemImage: "house").tag(Pane.home)
-                Label("Banned", systemImage: "nosign").tag(Pane.bans)
-                Label("Activity", systemImage: "clock.arrow.circlepath").tag(Pane.activity)
-                Label("Settings", systemImage: "gearshape").tag(Pane.settings)
-            }
+            Label("Home", systemImage: "house").tag(Pane.home)
+            Label("Banned", systemImage: "nosign").tag(Pane.bans)
+            Label("Activity", systemImage: "clock.arrow.circlepath").tag(Pane.activity)
+            Label("Settings", systemImage: "gearshape").tag(Pane.settings)
         }
-        .navigationTitle(model.currentSession.map { $0.isDemo ? String(localized: "Demo") : $0.title } ?? "NonGrata")
+        .navigationTitle(model.currentSession?.title ?? "NonGrata")
         .onChange(of: model.section) { model.path = [] }
     }
 }
@@ -153,13 +148,12 @@ private struct DestinationView: View {
             case .bans: BansView(session: session)
             case .activity: ActivityView(session: session)
             case .settings: SettingsView(session: session)
-            case .device(let ref): DeviceView(session: session, ref: ref)
+            case .device(let ref, let installHash): DeviceView(session: session, ref: ref, installHash: installHash)
             case .identifier: IdentifierView(session: session)
             case .devices: DevicesView(session: session)
-            case .workers: WorkersView()
             }
         } else {
-            WorkersView()
+            WelcomeView()
         }
     }
 }
@@ -178,57 +172,22 @@ struct WelcomeView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 28) {
-                Spacer(minLength: 40)
-                Image(systemName: "shield.lefthalf.filled")
-                    .font(.system(size: 64))
-                    .foregroundStyle(.tint)
-                    .accessibilityHidden(true)
-                VStack(spacing: 8) {
-                    Text("NonGrata")
-                        .font(.largeTitle.weight(.bold))
-                    Text("Look up a blocked user by their support code, unban them, or ban someone. From your phone, signed with Face ID.")
-                        .multilineTextAlignment(.center)
-                        .foregroundStyle(.secondary)
-                }
-                .frame(maxWidth: 420)
-                VStack(spacing: 12) {
-                    Button {
-                        model.isAddingWorker = true
-                    } label: {
-                        Label("Connect Your Worker", systemImage: "qrcode.viewfinder")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    Button {
-                        model.startDemo()
-                    } label: {
-                        Text("Try the Demo")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
-                }
-                .frame(maxWidth: 360)
-                Text("Connecting takes a minute: run pnpm ng pair on your computer and scan the code it shows.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: 360)
-                if let error = model.storageError {
-                    ErrorBanner(message: error) { model.reload() }
-                        .frame(maxWidth: 360)
-                }
+        ContentUnavailableView {
+            Label("NonGrata", systemImage: "shield.lefthalf.filled")
+        } description: {
+            Text("Find a blocked user by their support code, then unban them. Or ban someone.")
+        } actions: {
+            Button("Connect Your Worker", systemImage: "qrcode.viewfinder") { model.isAddingWorker = true }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+            Button("Explore Sample Data") { model.startDemo() }
+            if let error = model.storageError {
+                ErrorBanner(message: error) { model.reload() }
             }
-            .padding()
-            .frame(maxWidth: .infinity)
         }
         .navigationTitle(Text(verbatim: ""))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(.hidden, for: .navigationBar)
         #endif
     }
 }
@@ -243,7 +202,7 @@ struct NeedsPairingAgainView: View {
         ContentUnavailableView {
             Label("Pair Again", systemImage: "key.slash")
         } description: {
-            Text("This device’s key for \(worker.host) stopped working. That happens when Face ID or Touch ID is set up again, because the key is tied to it. Pair again from the terminal with pnpm ng pair; revoke the old entry with pnpm ng devices revoke.")
+            Text("This device’s key for \(worker.host) stopped working, usually because Face ID or Touch ID was set up again. Remove it and pair again with pnpm ng pair.")
         } actions: {
             Button("Remove and Pair Again") {
                 Task {

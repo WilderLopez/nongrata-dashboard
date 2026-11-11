@@ -513,6 +513,18 @@ public struct RefLookup: Decodable, Sendable, Hashable {
     public var checks: [Check]
 }
 
+/// A device unbanned by its support code that has not checked in since.
+public struct PendingUnban: Sendable, Hashable, Identifiable {
+    public var ref: String
+    public var scheduledAt: Date
+    public var id: String { ref }
+
+    public init(ref: String, scheduledAt: Date) {
+        self.ref = ref
+        self.scheduledAt = scheduledAt
+    }
+}
+
 public struct HashLookup: Decodable, Sendable, Hashable {
     public var app: String
     public var hash: String

@@ -36,7 +36,7 @@ struct DevicesView: View {
             } header: {
                 Text("Can administer this Worker")
             } footer: {
-                Text("To add a device, run pnpm ng pair on your computer and scan the code with it. Swipe a device to revoke it.")
+                Text("To add one, run pnpm ng pair on your computer and scan its code.")
             }
             if !revoked.isEmpty {
                 Section("Revoked") {
@@ -75,9 +75,9 @@ struct DevicesView: View {
             Button("Revoke", role: .destructive) { Task { await revoke(device) } }
         } message: { device in
             if device.deviceID == session.ownDeviceID {
-                Text("This is the device you are using. It stops working with this Worker at once; pairing it again needs the terminal. You will confirm with Face ID, Touch ID or your passcode.")
+                Text("This is the device you are using. It stops working with this Worker at once; pairing it again needs the terminal.")
             } else {
-                Text("That device loses access at once. To use it again, pair it again. You will confirm with Face ID, Touch ID or your passcode.")
+                Text("That device loses access at once. To use it again, pair it again.")
             }
         }
     }
@@ -130,29 +130,22 @@ private struct DeviceRow: View {
                         .foregroundStyle(device.isRevoked ? .secondary : .primary)
                     if isThisDevice { Badge(text: "This device", color: .blue) }
                 }
-                HStack(spacing: 6) {
+                HStack(spacing: 4) {
                     Text(device.role.title)
-                    if device.status == .pending && !device.isRevoked {
+                    if let revokedAt = device.revokedAt {
+                        Text(verbatim: "·")
+                        Text("Revoked")
+                        Text(revokedAt, format: .relative(presentation: .named))
+                    } else if device.status == .pending {
                         Badge(text: "Waiting for approval", color: .orange)
+                    } else if let lastUsed = device.lastUsedAt {
+                        Text(verbatim: "·")
+                        Text("Last used")
+                        Text(lastUsed, format: .relative(presentation: .named))
                     }
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                if let revokedAt = device.revokedAt {
-                    HStack(spacing: 4) {
-                        Text("Revoked")
-                        Text(revokedAt, format: .relative(presentation: .named))
-                    }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                } else if let lastUsed = device.lastUsedAt {
-                    HStack(spacing: 4) {
-                        Text("Last used")
-                        Text(lastUsed, format: .relative(presentation: .named))
-                    }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                }
             }
         }
         .accessibilityElement(children: .combine)

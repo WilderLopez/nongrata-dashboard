@@ -35,24 +35,15 @@ struct ActivityView: View {
     var body: some View {
         List {
             Section {
-                Picker("Show", selection: $mode) {
-                    ForEach(Mode.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
-            }
-            Section {
                 switch mode {
                 case .blocked:
                     let devices = checks.items.groupedByDevice()
                     ForEach(devices) { device in
                         Group {
                             if let ref = device.latest.ref {
-                                NavigationLink(value: Destination.device(ref: ref)) { CheckRow(check: device.latest, count: device.count) }
+                                NavigationLink(value: Destination.device(ref: ref)) { BlockedDeviceRow(device: device) }
                             } else {
-                                CheckRow(check: device.latest)
+                                BlockedDeviceRow(device: device)
                             }
                         }
                         .onAppear {
@@ -78,6 +69,14 @@ struct ActivityView: View {
                     }
                     PaginationFooter(paginator: changes)
                 }
+            } header: {
+                Picker("Show", selection: $mode) {
+                    ForEach(Mode.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .textCase(nil)
+                .padding(.bottom, 8)
             } footer: {
                 footer
             }
@@ -105,15 +104,8 @@ struct ActivityView: View {
 
     @ViewBuilder
     private var footer: some View {
-        switch mode {
-        case .blocked where session.currentApp?.enforce == false:
-            Text("In observation mode these devices were let in. This is what blocking would have stopped. The Worker keeps checks for 30 days.")
-        case .blocked:
-            Text("One row per device, with its latest blocked check. The Worker keeps checks for 30 days.")
-        case .checks:
-            Text("Every time the app opens it asks the Worker whether the device may continue. The Worker keeps these checks for 30 days.")
-        case .changes:
-            Text("Bans and unbans made by administrators. Pairings and revocations of devices are in Settings.")
+        if mode == .blocked && session.currentApp?.enforce == false {
+            Text("In observation mode these devices were let in.")
         }
     }
 

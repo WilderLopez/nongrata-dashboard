@@ -30,6 +30,8 @@ struct PairingView: View {
     @State private var claimError: String?
     @State private var deviceName = ThisDevice.defaultName
     @State private var isScanning = false
+    @FocusState private var focus: Field?
+    private enum Field { case link, name }
     /// Without a camera to scan with (a Mac, the Simulator), the link field is open from the start.
     @State private var isPasting = {
         #if os(iOS)
@@ -140,6 +142,7 @@ struct PairingView: View {
                     TextField(linkPlaceholder, text: $linkText, axis: .vertical)
                         .font(.system(.footnote, design: .monospaced))
                         .lineLimit(2...6)
+                        .focused($focus, equals: .link)
                         .autocorrectionDisabled()
                         #if os(iOS)
                         .textInputAutocapitalization(.never)
@@ -162,6 +165,7 @@ struct PairingView: View {
             #endif
         }
         .formStyle(.grouped)
+        .hidesKeyboard { focus = nil }
     }
 
     // MARK: Step 2: check the address and claim
@@ -208,6 +212,10 @@ struct PairingView: View {
             }
             Section {
                 TextField("Name", text: $deviceName)
+                    .focused($focus, equals: .name)
+                    #if os(iOS)
+                    .submitLabel(.done)
+                    #endif
             } header: {
                 Text("Name of this device")
             } footer: {
@@ -234,6 +242,7 @@ struct PairingView: View {
             }
         }
         .formStyle(.grouped)
+        .hidesKeyboard { focus = nil }
     }
 
     private func claimingStep(_ link: PairingLink) -> some View {
@@ -280,6 +289,7 @@ struct PairingView: View {
     // MARK: Actions
 
     private func accept(_ text: String) {
+        focus = nil
         do {
             let link = try PairingLink(parsing: text)
             linkError = nil
@@ -291,6 +301,7 @@ struct PairingView: View {
     }
 
     private func claim(_ link: PairingLink) async {
+        focus = nil
         step = .claiming(link)
         let service = PairingService(transport: model.env.transport, keyStore: model.env.keyStore, store: model.env.workerStore)
         do {

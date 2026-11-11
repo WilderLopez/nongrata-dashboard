@@ -85,7 +85,7 @@ final class WorkerSession {
     }
 
     private init(demo: DemoWorker) {
-        title = String(localized: "Demo Worker")
+        title = String(localized: "Sample Data")
         workerID = nil
         isDemo = true
         role = .admin

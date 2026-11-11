@@ -200,4 +200,28 @@ struct AdminClientTests {
         await #expect(throws: CancellationError.self) { _ = try await client(cancelled).apps() }
         #expect(AdminError.transport("x").isRetryable && !AdminError.unauthorized.isRetryable)
     }
+
+    @Test("Pending unbans: newest unban of each ref, only those not consumed, at most maxDevices lookups")
+    func pendingUnbans() async throws {
+        let log = #"""
+        {"app":"myapp","next_cursor":null,"items":[
+         {"action":"unban","kind":null,"hash":null,"ref":"AAAAAAAA","note":null,"device_id":null,"actor":"token","created_at":5000},
+         {"action":"ban","kind":"idfv","hash":"aa","ref":null,"note":null,"device_id":null,"actor":"token","created_at":4000},
+         {"action":"unban","kind":"idfv","hash":"bb","ref":null,"note":null,"device_id":null,"actor":"token","created_at":3500},
+         {"action":"unban","kind":null,"hash":null,"ref":"BBBBBBBB","note":null,"device_id":null,"actor":"token","created_at":3000},
+         {"action":"unban","kind":null,"hash":null,"ref":"AAAAAAAA","note":null,"device_id":null,"actor":"token","created_at":2000},
+         {"action":"unban","kind":null,"hash":null,"ref":"CCCCCCCC","note":null,"device_id":null,"actor":"token","created_at":1000}
+        ]}
+        """#
+        let transport = FakeTransport(
+            .status(200, log),
+            .status(200, #"{"app":"myapp","ref":"AAAAAAAA","unban":{"created_at":5000,"consumed_at":null},"checks":[]}"#),
+            .status(200, #"{"app":"myapp","ref":"BBBBBBBB","unban":{"created_at":3000,"consumed_at":3100},"checks":[]}"#)
+        )
+        let pending = try await client(transport).pendingUnbans(app: "myapp", logLimit: 30, maxDevices: 2)
+        #expect(pending == [PendingUnban(ref: "AAAAAAAA", scheduledAt: Date(milliseconds: 5000))])
+        #expect(transport.requests.count == 3, "CCCCCCCC is past maxDevices")
+        #expect(transport.requests[0].url.query(percentEncoded: true) == "app=myapp&limit=30")
+        #expect(transport.requests[2].url.query(percentEncoded: true) == "app=myapp&ref=BBBBBBBB")
+    }
 }
