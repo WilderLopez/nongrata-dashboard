@@ -47,6 +47,12 @@ struct DeviceView: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
+            } footer: {
+                // The Worker keeps no identifier of a device it lets in, and the 8 characters
+                // of a support code are not the hash a ban needs.
+                if let result, session.canModify, action(for: result) == nil {
+                    Text("To ban it, find it by its install ID. A support code alone cannot ban a device.")
+                }
             }
             if let error {
                 Section { ErrorBanner(message: error) { Task { await load() } } }

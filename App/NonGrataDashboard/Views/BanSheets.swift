@@ -58,7 +58,7 @@ struct BanSheet: View {
             Form {
                 if isPrefilled {
                     Section {
-                        LabeledContent("Type") { Label(kind.title, systemImage: kind.symbol) }
+                        LabeledContent("Type") { KindValue(kind: kind) }
                         if kind == .install, let ref = SupportCode.ref(installHash: text) {
                             LabeledContent("Support code") { SupportCodeText(ref: ref) }
                         } else {

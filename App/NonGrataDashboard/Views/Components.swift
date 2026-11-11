@@ -190,6 +190,20 @@ extension DeviceRole {
     }
 }
 
+/// A type with its symbol, as the value of a row. Not a `Label`: as the content of a
+/// `LabeledContent` a list lays a `Label` out like a row of its own, and the row grows several
+/// times too tall.
+struct KindValue: View {
+    let kind: IdentifierKind
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: kind.symbol).accessibilityHidden(true)
+            Text(kind.title)
+        }
+    }
+}
+
 extension DevicePlatform {
     var symbol: String {
         switch self {

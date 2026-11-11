@@ -281,6 +281,22 @@
         }
       }
     },
+    "Ban (details title)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ban"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baneo"
+          }
+        }
+      }
+    },
     "Ban This Device…": {
       "localizations": {
         "es": {
@@ -2173,6 +2189,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Para añadir uno, ejecuta pnpm ng pair en tu ordenador y escanea su código."
+          }
+        }
+      }
+    },
+    "To ban it, find it by its install ID. A support code alone cannot ban a device.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para banearlo, búscalo por su install ID. Con el código de soporte solo no se puede banear un dispositivo."
           }
         }
       }

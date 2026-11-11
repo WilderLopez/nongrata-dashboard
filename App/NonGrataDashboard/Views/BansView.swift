@@ -218,7 +218,7 @@ private struct BanDetailSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    LabeledContent("Type") { Label(ban.kind.title, systemImage: ban.kind.symbol) }
+                    LabeledContent("Type") { KindValue(kind: ban.kind) }
                     if ban.kind == .install, let ref = SupportCode.ref(installHash: ban.hash) {
                         LabeledContent("Support code") { SupportCodeText(ref: ref) }
                     }
@@ -248,7 +248,9 @@ private struct BanDetailSheet: View {
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle("Ban")
+            // A key of its own: "Ban" alone is the action, and a noun here.
+            .navigationTitle(String(localized: "Ban (details title)", defaultValue: "Ban",
+                                    comment: "Title of one ban's details: the noun, not the action"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
