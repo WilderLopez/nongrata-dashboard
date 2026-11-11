@@ -105,8 +105,8 @@ public final class AdminClient {
     }
 
     /// The devices unbanned by support code that have not checked in since, newest first. Their
-    /// automatic bans stay on the list until they do: only then does the Worker learn which
-    /// hashes are theirs. Reads the newest `logLimit` log entries and looks up at most
+    /// automatic bans left the list with the unban; Apple's flag and what is left of their
+    /// hashes go on that check. Reads the newest `logLimit` log entries and looks up at most
     /// `maxDevices` of the support codes unbanned there.
     public func pendingUnbans(app: String, logLimit: Int = 50, maxDevices: Int = 5) async throws -> [PendingUnban] {
         var seen: Set<String> = []
@@ -124,6 +124,20 @@ public final class AdminClient {
             }
         }
         return pending
+    }
+
+    /// The pending unban that banning this `install` would cancel, if its device has one: the
+    /// Worker keeps the last decision, so the ban wins and the device stays blocked. A value is
+    /// looked up first for its hash, which carries the device's support code.
+    public func pendingUnban(app: String, install identifier: IdentifierInput) async throws -> PendingUnban? {
+        let hash: String
+        switch identifier {
+        case .hash(let known): hash = known
+        case .value: hash = try await lookup(app: app, kind: .install, identifier: identifier).hash
+        }
+        guard let ref = SupportCode.ref(installHash: hash),
+              let unban = try await lookup(app: app, ref: ref).unban, unban.consumedAt == nil else { return nil }
+        return PendingUnban(ref: ref, scheduledAt: unban.createdAt)
     }
 
     // MARK: - Plumbing

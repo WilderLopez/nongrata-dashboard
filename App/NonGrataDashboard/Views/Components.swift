@@ -248,22 +248,28 @@ struct ErrorBanner: View {
     }
 }
 
-/// The footer of an infinite list: a spinner, an error with retry, or nothing.
+/// The footer of an infinite list: an error with retry, a spinner while there is more, or
+/// nothing. The spinner asks for the next page whenever it is on screen, so a page that adds no
+/// row (more checks of devices already listed, bans a search hides) does not stop the list.
 struct PaginationFooter<Item: Sendable & Decodable & Identifiable>: View {
     let paginator: Paginator<Item>
 
     var body: some View {
         Group {
-            if paginator.isLoading {
+            if let error = paginator.lastError {
+                ErrorBanner(message: ErrorText.message(for: error)) {
+                    Task { await paginator.loadNext() }
+                }
+            } else if paginator.hasMore {
                 HStack {
                     Spacer()
                     ProgressView()
                         .accessibilityLabel("Loading more")
                     Spacer()
                 }
-            } else if let error = paginator.lastError {
-                ErrorBanner(message: ErrorText.message(for: error)) {
-                    Task { await paginator.loadNext() }
+                // The first page is the screen's to ask for: it knows the filters.
+                .task(id: paginator.pagesLoaded) {
+                    if paginator.pagesLoaded > 0 { await paginator.loadNext() }
                 }
             }
         }

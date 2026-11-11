@@ -291,6 +291,16 @@
         }
       }
     },
+    "Ban and Cancel the Unban": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Banear y cancelar el desbaneo"
+          }
+        }
+      }
+    },
     "Ban in %@": {
       "localizations": {
         "es": {
@@ -437,6 +447,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cancelar emparejamiento"
+          }
+        }
+      }
+    },
+    "Cancel its pending unban?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Cancelar su desbaneo pendiente?"
           }
         }
       }
@@ -687,6 +707,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hecho"
+          }
+        }
+      }
+    },
+    "Each gets back in the next time it opens the app.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada uno vuelve a entrar la próxima vez que abra la app."
           }
         }
       }
@@ -947,16 +977,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vuelve a entrar la próxima vez que abra la app."
-          }
-        }
-      }
-    },
-    "It gets back in the next time it opens the app. Its automatic bans are removed then.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vuelve a entrar la próxima vez que abra la app. Sus baneos automáticos se quitan entonces."
           }
         }
       }
@@ -1917,16 +1937,6 @@
         }
       }
     },
-    "Their automatic bans leave the list when they open the app.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sus baneos automáticos salen de la lista cuando abren la app."
-          }
-        }
-      }
-    },
     "This Is Not My Worker": {
       "localizations": {
         "es": {
@@ -2007,6 +2017,16 @@
         }
       }
     },
+    "This device was unbanned and has not opened the app since. Banning it now cancels that unban: it stays blocked.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este dispositivo fue desbaneado y no ha abierto la app desde entonces. Banearlo ahora cancela ese desbaneo: sigue bloqueado."
+          }
+        }
+      }
+    },
     "This device’s clock is %lld minutes away from the Worker’s. Turn on Set Automatically in the date and time settings, then try again.": {
       "localizations": {
         "es": {
@@ -2057,12 +2077,12 @@
         }
       }
     },
-    "This is device %@’s install ID, so the whole device is unbanned. It gets back in on its next check, and its automatic bans are removed then.": {
+    "This is device %@’s install ID, so the whole device is unbanned. Its automatic bans leave the list now, and it gets back in on its next check.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Es el install ID del dispositivo %@, así que se desbanea el dispositivo entero. Vuelve a entrar en su próxima comprobación, y sus baneos automáticos se quitan entonces."
+            "value": "Es el install ID del dispositivo %@, así que se desbanea el dispositivo entero. Sus baneos automáticos salen de la lista ahora, y vuelve a entrar en su próxima comprobación."
           }
         }
       }
@@ -2277,12 +2297,12 @@
         }
       }
     },
-    "Unbanned. The device gets back in on its next check, and its automatic bans are removed then.": {
+    "Unbanned. Its automatic bans left the list, and the device gets back in on its next check.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Desbaneado. El dispositivo vuelve a entrar en su próxima comprobación, y sus baneos automáticos se quitan entonces."
+            "value": "Desbaneado. Sus baneos automáticos salieron de la lista, y el dispositivo vuelve a entrar en su próxima comprobación."
           }
         }
       }

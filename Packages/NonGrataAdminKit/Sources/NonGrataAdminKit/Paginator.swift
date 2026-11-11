@@ -24,6 +24,13 @@ public final class Paginator<Item: Sendable & Decodable & Identifiable> {
     @ObservationIgnored private var fetch: Fetch
     @ObservationIgnored private var cursor: String?
     @ObservationIgnored private var generation = 0
+    @ObservationIgnored private var loadedKey: AnyHashable?
+
+    /// The first page came and the listing has nothing. `false` before any page: a screen that
+    /// has not loaded yet is not an empty one.
+    public var isKnownEmpty: Bool {
+        pagesLoaded > 0 && items.isEmpty && !isLoading && lastError == nil
+    }
 
     public init(fetch: @escaping Fetch) {
         self.fetch = fetch
@@ -50,7 +57,8 @@ public final class Paginator<Item: Sendable & Decodable & Identifiable> {
             }
         } catch {
             guard started == generation else { return }
-            lastError = error
+            // A load cancelled along with its screen is not a failure: the next one asks again.
+            if !(error is CancellationError) { lastError = error }
         }
         if started == generation { isLoading = false }
     }
@@ -59,6 +67,16 @@ public final class Paginator<Item: Sendable & Decodable & Identifiable> {
     public func loadMoreIfNeeded(after item: Item, threshold: Int = 5) async {
         guard let index = items.lastIndex(where: { $0.id == item.id }), index >= items.count - threshold else { return }
         await loadNext()
+    }
+
+    /// Loads the listing that `key` names (an app and its filters, say) from its first page,
+    /// unless it is the one already loaded: a screen that comes back on top keeps its pages and
+    /// its place. `reload` always starts over.
+    public func load(_ key: some Hashable, fetch newFetch: @escaping Fetch) async {
+        let key = AnyHashable(key)
+        if key == loadedKey, pagesLoaded > 0 { return }
+        loadedKey = key
+        await reload(fetch: newFetch)
     }
 
     /// Starts over from the first page, optionally with another fetch (for new filters).

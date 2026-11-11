@@ -120,6 +120,8 @@ private struct WorkerRoot: View {
                     }
                 }
             }
+            // Another Worker is another screen: nothing loaded or typed for one shows under the next.
+            .id(ObjectIdentifier(session))
             .task(id: ObjectIdentifier(session)) { await session.loadApps() }
         } else {
             WelcomeView()

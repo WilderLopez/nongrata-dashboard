@@ -103,6 +103,44 @@ struct PaginatorTests {
         #expect(paginator.items.count == 12)
     }
 
+    @Test("A listing already loaded keeps its pages; another key, or reload, starts over")
+    func loadKeepsPages() async {
+        let transport = FakeTransport(page(0..<3, next: "c1"), page(3..<6, next: nil), page(10..<12, next: nil), page(20..<21, next: nil))
+        let c = client(transport)
+        let paginator = Paginator<Ban> { _ in Page(app: "", items: [], nextCursor: nil) }
+        #expect(!paginator.isKnownEmpty, "nothing was asked yet")
+        await paginator.load("myapp#0") { try await c.bans(app: "myapp", cursor: $0) }
+        await paginator.loadNext()
+        await paginator.load("myapp#0") { try await c.bans(app: "myapp", cursor: $0) }
+        #expect(paginator.items.count == 6 && transport.requests.count == 2, "the screen came back: nothing is asked")
+        await paginator.load("myapp#1") { try await c.bans(app: "myapp", cursor: $0) }
+        #expect(paginator.items.count == 2 && transport.requests.count == 3)
+        await paginator.reload()
+        #expect(paginator.items.count == 1 && transport.requests.count == 4)
+    }
+
+    @Test("A cancelled load is not an error, and its listing is asked again")
+    func cancelledLoad() async {
+        let transport = FakeTransport(.failure(CancellationError()), page(0..<2, next: nil))
+        let c = client(transport)
+        let paginator = Paginator<Ban> { _ in Page(app: "", items: [], nextCursor: nil) }
+        await paginator.load("myapp") { try await c.bans(app: "myapp", cursor: $0) }
+        #expect(paginator.lastError == nil && !paginator.isLoading && paginator.hasMore && !paginator.isKnownEmpty)
+        await paginator.load("myapp") { try await c.bans(app: "myapp", cursor: $0) }
+        #expect(paginator.items.count == 2 && transport.requests.count == 2)
+    }
+
+    @Test("Known empty only once a page came with nothing")
+    func knownEmpty() async {
+        let transport = FakeTransport(.status(503, ""), page(0..<0, next: nil))
+        let c = client(transport)
+        let paginator = Paginator<Ban> { try await c.bans(app: "myapp", cursor: $0) }
+        await paginator.loadNext()
+        #expect(!paginator.isKnownEmpty, "a failure is not an empty list")
+        await paginator.loadNext()
+        #expect(paginator.isKnownEmpty)
+    }
+
     @Test("collect gathers every page")
     func collect() async throws {
         let transport = FakeTransport(page(0..<2, next: "c1"), page(2..<3, next: nil))

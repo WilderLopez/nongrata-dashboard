@@ -38,6 +38,8 @@ struct BanSheet: View {
     @State private var note = ""
     @State private var isWorking = false
     @State private var error: String?
+    /// The device's pending unban this ban would cancel, waiting for the second confirmation.
+    @State private var unbanToCancel: PendingUnban?
     @FocusState private var focus: Field?
 
     private var app: String? { session.currentApp?.name }
@@ -98,6 +100,13 @@ struct BanSheet: View {
             }
             .hidesKeyboard { focus = nil }
             .interactiveDismissDisabled(isWorking)
+            .confirmationDialog("Cancel its pending unban?",
+                                isPresented: Binding(get: { unbanToCancel != nil }, set: { if !$0 { unbanToCancel = nil } }),
+                                titleVisibility: .visible) {
+                Button("Ban and Cancel the Unban", role: .destructive) { Task { await ban(cancellingUnban: true) } }
+            } message: {
+                Text("This device was unbanned and has not opened the app since. Banning it now cancels that unban: it stays blocked.")
+            }
         }
         #if os(macOS)
         .frame(minWidth: 460, minHeight: 360)
@@ -141,12 +150,20 @@ struct BanSheet: View {
         }
     }
 
-    private func ban() async {
-        guard let input, let app else { return }
+    /// The sheet is the first confirmation. A ban that would cancel a pending unban (the Worker
+    /// keeps the last decision) is checked for first and asks a second time.
+    private func ban(cancellingUnban: Bool = false) async {
+        guard let input, let app, !isWorking else { return }
         focus = nil
         isWorking = true
         defer { isWorking = false }
         do {
+            if kind == .install, !cancellingUnban,
+               let pending = try await session.client.pendingUnban(app: app, install: input) {
+                error = nil
+                unbanToCancel = pending
+                return
+            }
             _ = try await session.client.ban(BanRequest(app: app, kind: kind, identifier: input,
                                                         note: note.trimmingCharacters(in: .whitespacesAndNewlines)))
             session.noteChange()
@@ -169,7 +186,7 @@ enum Unbanning {
 
     static func message(_ target: UnbanTarget, app: String?) -> Text {
         if let ref = app.flatMap(target.deviceRef(app:)) {
-            return Text("This is device \(ref)’s install ID, so the whole device is unbanned. It gets back in on its next check, and its automatic bans are removed then.")
+            return Text("This is device \(ref)’s install ID, so the whole device is unbanned. Its automatic bans leave the list now, and it gets back in on its next check.")
         }
         return Text("Only this identifier leaves the list. A blocked device stays blocked: to free it, unban it by its support code.")
     }
@@ -180,7 +197,7 @@ enum Unbanning {
         let response = try await session.client.unban(.identifier(app: app, kind: target.kind, target.identifier))
         session.noteChange()
         if response.unbanScheduled == true {
-            return String(localized: "Unbanned. The device gets back in on its next check, and its automatic bans are removed then.")
+            return String(localized: "Unbanned. Its automatic bans left the list, and the device gets back in on its next check.")
         }
         return response.removed == true
             ? String(localized: "Removed from the ban list.")

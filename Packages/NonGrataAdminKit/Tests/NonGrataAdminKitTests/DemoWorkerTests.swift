@@ -65,6 +65,42 @@ struct DemoWorkerTests {
         #expect(try await c.pendingUnbans(app: "myapp_beta").count == 1)
     }
 
+    @Test("An unban by ref removes at once the automatic bans that device propagated, and only those")
+    func unbanByRefRemovesPropagated() async throws {
+        let c = client
+        let ref = try #require(demo.sampleRef())
+        let before = try await Paginator<Ban>.collect { try await c.bans(app: "myapp", limit: 100, cursor: $0) }
+        _ = try await c.unban(UnbanRequest(app: "myapp", ref: ref))
+        let after = try await Paginator<Ban>.collect { try await c.bans(app: "myapp", limit: 100, cursor: $0) }
+        let gone = Set(before.map(\.hash)).subtracting(after.map(\.hash))
+        #expect(!gone.isEmpty && before.filter { gone.contains($0.hash) }.allSatisfy { $0.reason == .propagated })
+        #expect(after.filter { $0.reason == .manual }.count == before.filter { $0.reason == .manual }.count)
+        #expect(after.contains { $0.reason == .propagated }, "the other devices keep theirs")
+        _ = try await c.unban(UnbanRequest(app: "myapp", ref: ref))
+        #expect(try await Paginator<Ban>.collect { try await c.bans(app: "myapp", limit: 100, cursor: $0) }.count == after.count)
+    }
+
+    @Test("Banning an install cancels its device's pending unban; other kinds and other devices do not")
+    func banCancelsPendingUnban() async throws {
+        let c = client
+        let install = try await c.lookup(app: "myapp", kind: .install, identifier: .value("3F2504E0-4F89-11D3-9A0C-0305E82C3301"))
+        let ref = try #require(SupportCode.ref(installHash: install.hash))
+        #expect(try await c.pendingUnban(app: "myapp", install: .hash(install.hash)) == nil)
+        _ = try await c.unban(UnbanRequest(app: "myapp", ref: ref))
+        #expect(try await c.pendingUnban(app: "myapp", install: .value("3f2504e0-4f89-11d3-9a0c-0305e82c3301"))?.ref == ref)
+
+        let other = try await c.ban(BanRequest(app: "myapp", kind: .idfv, identifier: .hash(install.hash)))
+        #expect(other.unbanCancelled == nil)
+        #expect(try await c.pendingUnbans(app: "myapp").contains { $0.ref == ref })
+
+        let banned = try await c.ban(BanRequest(app: "myapp", kind: .install, identifier: .hash(install.hash)))
+        #expect(banned.unbanCancelled == true)
+        #expect(try await c.lookup(app: "myapp", ref: ref).unban == nil)
+        #expect(try await c.pendingUnbans(app: "myapp").contains { $0.ref == ref } == false, "it leaves the waiting list")
+        #expect(try await c.pendingUnban(app: "myapp", install: .hash(install.hash)) == nil)
+        #expect(try await c.ban(BanRequest(app: "myapp", kind: .install, identifier: .hash(install.hash))).unbanCancelled == nil)
+    }
+
     @Test("Answers errors like a Worker")
     func errors() async {
         let c = client

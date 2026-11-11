@@ -126,6 +126,7 @@ struct IdentifierView: View {
     private func clear() {
         result = nil
         outcome = nil
+        error = nil
     }
 
     private func refresh() {

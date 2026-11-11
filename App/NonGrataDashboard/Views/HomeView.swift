@@ -15,6 +15,8 @@ struct HomeView: View {
     @State private var isFinding = false
     @State private var findError: String?
     @State private var recent: [DeviceActivity] = []
+    /// The app `recent` and `banCount` belong to.
+    @State private var loadedApp: String?
     @State private var banCount: BanCount?
     @State private var error: String?
     @State private var isLoading = false
@@ -213,6 +215,12 @@ struct HomeView: View {
 
     private func load() async {
         guard let app = session.currentApp?.name else { return }
+        if app != loadedApp {
+            // Another app: its devices are not the ones on screen.
+            recent = []
+            banCount = nil
+            loadedApp = app
+        }
         isLoading = true
         defer { isLoading = false }
         do {

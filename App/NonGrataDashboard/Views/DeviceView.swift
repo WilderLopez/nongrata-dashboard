@@ -74,11 +74,11 @@ struct DeviceView: View {
 
     private enum Action { case ban, unban }
 
-    /// Unban whatever keeps it out; ban it when it is in and its install ID is known.
+    /// Unban whatever keeps it out; ban it when it is in (or about to be let in) and its install
+    /// ID is known. Banning over a pending unban cancels it: the Ban sheet asks twice.
     private func action(for result: RefLookup) -> Action? {
         let status = status(of: result)
-        if status.isPendingUnban { return nil }
-        if status.isBlocked { return .unban }
+        if status.isBlocked, !status.isPendingUnban { return .unban }
         return installHash == nil ? nil : .ban
     }
 
@@ -129,37 +129,26 @@ struct DeviceView: View {
     }
 
     private func status(of result: RefLookup) -> Status {
-        // A consumed unban stays on record: once the device checks in after it (banned again,
-        // say), that check tells its state.
-        if let unban = result.unban,
-           unban.consumedAt == nil || result.checks.first.map({ $0.createdAt <= unban.consumedAt! }) ?? true
-        {
-            guard let consumed = unban.consumedAt else {
-                return Status(title: "Unban pending", symbol: "clock.badge.checkmark", color: .orange,
-                              detail: "It gets back in the next time it opens the app. Its automatic bans are removed then.",
-                              isPendingUnban: true)
-            }
-            if installBan == nil {
-                let when = consumed.formatted(.relative(presentation: .named))
-                return Status(title: "Unbanned", symbol: "checkmark.circle.fill", color: .green,
-                              detail: "The unban took effect \(when).")
-            }
-        }
-        let last = result.checks.first
-        if installBan != nil, last?.blocked != true {
+        func ago(_ date: Date) -> String { date.formatted(.relative(presentation: .named)) }
+        switch DeviceStanding(lookup: result, installBan: installBan) {
+        case .unbanPending:
+            return Status(title: "Unban pending", symbol: "clock.badge.checkmark", color: .orange,
+                          detail: "It gets back in the next time it opens the app.", isPendingUnban: true)
+        case .unbanned(let at):
+            return Status(title: "Unbanned", symbol: "checkmark.circle.fill", color: .green,
+                          detail: "The unban took effect \(ago(at)).")
+        case .banned:
             return Status(title: "Banned", symbol: "nosign", color: .red,
                           detail: "Blocked from the next time it opens the app.", isBlocked: true)
-        }
-        guard let last else {
+        case .noActivity:
             // Without its install ID nothing says it is free: Unban also clears Apple's flag.
             return Status(title: "No recent activity", symbol: "questionmark.circle", color: .secondary,
                           detail: "No checks in the last 30 days.", isBlocked: installHash == nil)
+        case .blocked(let lastAt):
+            return Status(title: "Blocked", symbol: "nosign", color: .red, detail: "Last blocked \(ago(lastAt)).", isBlocked: true)
+        case .allowed(let lastAt):
+            return Status(title: "Allowed", symbol: "checkmark.circle", color: .green, detail: "Last seen \(ago(lastAt)).")
         }
-        let when = last.createdAt.formatted(.relative(presentation: .named))
-        if last.blocked {
-            return Status(title: "Blocked", symbol: "nosign", color: .red, detail: "Last blocked \(when).", isBlocked: true)
-        }
-        return Status(title: "Allowed", symbol: "checkmark.circle", color: .green, detail: "Last seen \(when).")
     }
 
     // MARK: Actions

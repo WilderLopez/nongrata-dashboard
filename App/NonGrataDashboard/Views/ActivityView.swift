@@ -88,10 +88,12 @@ struct ActivityView: View {
         .task(id: LoadKey(app: app, mode: mode, change: session.changeCount)) {
             guard let app else { return }
             let client = session.client
+            // Coming back from a device keeps the pages and the place in the list.
+            let key = LoadKey(app: app, mode: mode, change: session.changeCount)
             switch mode {
-            case .blocked: await checks.reload { try await client.checks(app: app, blocked: true, cursor: $0) }
-            case .checks: await checks.reload { try await client.checks(app: app, cursor: $0) }
-            case .changes: await changes.reload { try await client.log(app: app, cursor: $0) }
+            case .blocked: await checks.load(key) { try await client.checks(app: app, blocked: true, cursor: $0) }
+            case .checks: await checks.load(key) { try await client.checks(app: app, cursor: $0) }
+            case .changes: await changes.load(key) { try await client.log(app: app, cursor: $0) }
             }
         }
         .refreshable {
@@ -112,13 +114,13 @@ struct ActivityView: View {
     @ViewBuilder
     private var emptyState: some View {
         switch mode {
-        case .blocked where checks.items.isEmpty && !checks.isLoading && checks.lastError == nil:
+        case .blocked where checks.isKnownEmpty:
             ContentUnavailableView("Nothing Blocked", systemImage: "checkmark.circle",
                                    description: Text("No device was blocked in the last 30 days."))
-        case .checks where checks.items.isEmpty && !checks.isLoading && checks.lastError == nil:
+        case .checks where checks.isKnownEmpty:
             ContentUnavailableView("No Checks Yet", systemImage: "clock",
                                    description: Text("No device has opened the app in the last 30 days."))
-        case .changes where changes.items.isEmpty && !changes.isLoading && changes.lastError == nil:
+        case .changes where changes.isKnownEmpty:
             ContentUnavailableView("No Changes Yet", systemImage: "pencil.slash",
                                    description: Text("Bans and unbans will be listed here."))
         default:

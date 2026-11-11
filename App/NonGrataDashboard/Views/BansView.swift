@@ -4,7 +4,7 @@ import NonGrataAdminKit
 import SwiftUI
 
 /// Everyone banned in the current app, newest first, with infinite scroll. Above them, the
-/// devices unbanned by support code whose automatic bans go away on their next check.
+/// devices unbanned by support code that have not opened the app since.
 struct BansView: View {
     let session: WorkerSession
 
@@ -29,7 +29,8 @@ struct BansView: View {
 
     private var isFiltering: Bool { kind != nil || reason != nil }
 
-    /// The Worker has no text search, so the search field filters the loaded pages.
+    /// The Worker has no text search, so the search field filters the loaded pages; the list's
+    /// footer keeps asking for more while the matches do not fill the screen.
     private var visible: [Ban] {
         let query = search.trimmingCharacters(in: .whitespaces).lowercased()
         guard !query.isEmpty else { return paginator.items }
@@ -52,7 +53,7 @@ struct BansView: View {
                 } header: {
                     Text("Unbanned, waiting for their next check")
                 } footer: {
-                    Text("Their automatic bans leave the list when they open the app.")
+                    Text("Each gets back in the next time it opens the app.")
                 }
             }
             Section {
@@ -71,14 +72,14 @@ struct BansView: View {
             }
         }
         .overlay {
-            if paginator.items.isEmpty && !paginator.isLoading && paginator.lastError == nil {
+            if paginator.isKnownEmpty {
                 if isFiltering {
                     ContentUnavailableView("No Matches", systemImage: "line.3.horizontal.decrease.circle",
                                            description: Text("Nothing matches these filters."))
                 } else if pending.isEmpty {
                     ContentUnavailableView("Nobody Is Banned", systemImage: "checkmark.shield")
                 }
-            } else if !search.isEmpty && visible.isEmpty {
+            } else if !search.isEmpty && visible.isEmpty && !paginator.hasMore && paginator.lastError == nil {
                 ContentUnavailableView.search(text: search)
             }
         }
@@ -111,7 +112,10 @@ struct BansView: View {
             guard let app else { return }
             let client = session.client
             let kind = kind, reason = reason
-            await paginator.reload { try await client.bans(app: app, kind: kind, reason: reason, cursor: $0) }
+            // Coming back from a device or a sheet keeps the pages and the place in the list.
+            await paginator.load(FilterKey(app: app, kind: kind, reason: reason, change: session.changeCount)) {
+                try await client.bans(app: app, kind: kind, reason: reason, cursor: $0)
+            }
         }
         .task(id: FilterKey(app: app, change: session.changeCount)) { await loadPending() }
         .refreshable {

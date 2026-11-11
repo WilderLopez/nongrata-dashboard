@@ -49,8 +49,8 @@ It talks only to your Worker. There is no account, no server of ours and no anal
   the whole device, or ban it when it was found by its install ID.
 - **Banned**: the list, with plain names for the kinds ("Device (idfv)", "Install", "iCloud
   account", "User ID"), "Automatic" for bans the Worker spread, search, filters and swipe to
-  unban. Devices unbanned by support code show on top until their next check, when their
-  automatic bans go away.
+  unban. Devices unbanned by support code show on top until their next check: their automatic
+  bans leave the list with the unban, and they get back in on that check.
 - **Look up an identifier**: a value from your backend or logs, or its hash; then ban or unban it.
 - **Activity**: blocked devices, all checks, and the changes administrators made.
 - **Settings**: the Worker and its apps, this device's access, the paired devices (with revoke and

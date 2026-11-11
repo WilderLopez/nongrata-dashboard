@@ -6,6 +6,7 @@ import SwiftUI
 /// The devices paired with this Worker (admin role only), with revoke, and the Worker-wide
 /// history of pairings and revocations (`GET /v1/admin/log` without `app`).
 struct DevicesView: View {
+    @Environment(AppModel.self) private var model
     let session: WorkerSession
 
     @State private var devices: [AdminDevice] = []
@@ -51,7 +52,7 @@ struct DevicesView: View {
                         .onAppear { Task { await events.loadMoreIfNeeded(after: entry) } }
                 }
                 PaginationFooter(paginator: events)
-                if events.items.isEmpty && !events.isLoading && events.lastError == nil {
+                if events.isKnownEmpty {
                     Text("No pairings or revocations yet.").foregroundStyle(.secondary)
                 }
             }
@@ -63,7 +64,7 @@ struct DevicesView: View {
         .task(id: reloads) {
             await load()
             let client = session.client
-            await events.reload { try await client.deviceEvents(cursor: $0) }
+            await events.load(reloads) { try await client.deviceEvents(cursor: $0) }
         }
         .refreshable { reloads += 1 }
         .confirmationDialog(
@@ -105,6 +106,12 @@ struct DevicesView: View {
 
     private func revoke(_ device: AdminDevice) async {
         do {
+            if device.deviceID == session.ownDeviceID, let worker = session.workerID.flatMap(model.worker) {
+                // Revoking this device is leaving the Worker: its key and entry go too, instead
+                // of staying behind to fail every request.
+                try await model.remove(worker, revoke: true)
+                return
+            }
             try await session.client.revoke(deviceID: device.deviceID)
             reloads += 1
         } catch {

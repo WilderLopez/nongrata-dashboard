@@ -423,6 +423,14 @@ public struct BanResponse: Decodable, Sendable, Hashable {
     public var app: String
     public var kind: IdentifierKind
     public var hash: String
+    /// `true` when it was an `install` whose device had an unban pending: the ban cancelled it
+    /// (the last decision wins). Absent otherwise.
+    public var unbanCancelled: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case app, kind, hash
+        case unbanCancelled = "unban_cancelled"
+    }
 }
 
 /// A `ref` (full unban of a device on its next check), an identifier, or both.
