@@ -11,6 +11,16 @@
         }
       }
     },
+    "%lld checks": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld comprobaciones"
+          }
+        }
+      }
+    },
     "A development Worker on this machine, over plain HTTP. Use it only with wrangler dev.": {
       "localizations": {
         "es": {
@@ -771,12 +781,12 @@
         }
       }
     },
-    "Devices that carry it are blocked the next time they open the app, and the ban spreads to their other identifiers. You will confirm with Face ID, Touch ID or your passcode.": {
+    "Devices that carry it are blocked the next time the app checks with the Worker: at launch, or when it comes back to the screen after a while (6 hours by default). The ban spreads to their other identifiers. You will confirm with Face ID, Touch ID or your passcode.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Los dispositivos que lo lleven quedan bloqueados la próxima vez que abran la app, y el baneo se propaga a sus otros identificadores. Lo confirmarás con Face ID, Touch ID o tu código."
+            "value": "Los dispositivos que lo lleven quedan bloqueados la próxima vez que la app pregunte al Worker: al abrirse, o al volver a la pantalla pasado un rato (6 horas por defecto). El baneo se extiende a sus otros identificadores. Lo confirmarás con Face ID, Touch ID o tu código."
           }
         }
       }
@@ -1067,16 +1077,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Error de la clave: %@"
-          }
-        }
-      }
-    },
-    "Last 30 days": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Últimos 30 días"
           }
         }
       }
@@ -1501,6 +1501,16 @@
         }
       }
     },
+    "One row per device, with its latest blocked check. The Worker keeps checks for 30 days.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una fila por dispositivo, con su última comprobación bloqueada. El Worker guarda las comprobaciones 30 días."
+          }
+        }
+      }
+    },
     "Only this fingerprint is stored, never the identifier itself.": {
       "localizations": {
         "es": {
@@ -1621,6 +1631,16 @@
         }
       }
     },
+    "Recent checks": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comprobaciones recientes"
+          }
+        }
+      }
+    },
     "Recently blocked": {
       "localizations": {
         "es": {
@@ -1691,12 +1711,12 @@
         }
       }
     },
-    "Removes only this identifier from the list. Other identifiers of the same device stay banned; to free a whole device, unban it by its support code.": {
+    "Removes only this identifier from the list. That alone does not free a device that is blocked: Apple’s flag stays set and the device adds its identifiers back on its next check. To free a whole device, unban it by its support code.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quita solo este identificador de la lista. Los demás identificadores del mismo dispositivo siguen baneados; para liberar un dispositivo entero, desbanéalo por su código de soporte."
+            "value": "Quita solo este identificador de la lista. Eso no libera un dispositivo bloqueado: la marca de Apple sigue puesta y el dispositivo vuelve a añadir sus identificadores en su próxima comprobación. Para liberar un dispositivo entero, desbanéalo por su código de soporte."
           }
         }
       }
@@ -2257,12 +2277,42 @@
         }
       }
     },
+    "This is the device’s install ID, so the whole device is unbanned: %@. On its next check Apple’s flag is cleared and every identifier it carries leaves the list.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es el install ID del dispositivo, así que se desbanea el dispositivo entero: %@. En su próxima comprobación se limpia la marca de Apple y todos los identificadores que lleva salen de la lista."
+          }
+        }
+      }
+    },
     "This link does not point to a valid HTTPS Worker address.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Este enlace no apunta a una dirección HTTPS de Worker válida."
+          }
+        }
+      }
+    },
+    "This looks like a hash. Turn on “I have the hash”, or it will be hashed again and match nothing.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parece un hash. Activa «Tengo el hash», o se volverá a calcular el hash y no coincidirá con nada."
+          }
+        }
+      }
+    },
+    "This looks like a support code. To find or unban a device by it, use “Find a device” on the home screen.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parece un código de soporte. Para buscar o desbanear un dispositivo con él, usa «Buscar un dispositivo» en la pantalla de inicio."
           }
         }
       }
@@ -2443,6 +2493,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Desbaneó un dispositivo"
+          }
+        }
+      }
+    },
+    "Unbanned. The device is let back in on its next check.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desbaneado. El dispositivo vuelve a entrar en su próxima comprobación."
           }
         }
       }

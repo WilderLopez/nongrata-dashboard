@@ -45,7 +45,23 @@ struct ActivityView: View {
             }
             Section {
                 switch mode {
-                case .blocked, .checks:
+                case .blocked:
+                    let devices = checks.items.groupedByDevice()
+                    ForEach(devices) { device in
+                        Group {
+                            if let ref = device.latest.ref {
+                                NavigationLink(value: Destination.device(ref: ref)) { CheckRow(check: device.latest, count: device.count) }
+                            } else {
+                                CheckRow(check: device.latest)
+                            }
+                        }
+                        .onAppear {
+                            guard device.id == devices.last?.id, let last = checks.items.last else { return }
+                            Task { await checks.loadMoreIfNeeded(after: last) }
+                        }
+                    }
+                    PaginationFooter(paginator: checks)
+                case .checks:
                     ForEach(checks.items) { check in
                         if let ref = check.ref {
                             NavigationLink(value: Destination.device(ref: ref)) { CheckRow(check: check) }
@@ -92,7 +108,9 @@ struct ActivityView: View {
         switch mode {
         case .blocked where session.currentApp?.enforce == false:
             Text("In observation mode these devices were let in. This is what blocking would have stopped. The Worker keeps checks for 30 days.")
-        case .blocked, .checks:
+        case .blocked:
+            Text("One row per device, with its latest blocked check. The Worker keeps checks for 30 days.")
+        case .checks:
             Text("Every time the app opens it asks the Worker whether the device may continue. The Worker keeps these checks for 30 days.")
         case .changes:
             Text("Bans and unbans made by administrators. Pairings and revocations of devices are in Settings.")

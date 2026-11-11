@@ -7,7 +7,7 @@ import SwiftUI
 struct IdentifierView: View {
     let session: WorkerSession
 
-    @State private var kind: IdentifierKind = .idfv
+    @State private var kind: IdentifierKind = .install
     @State private var byHash = false
     @State private var text = ""
     @State private var result: HashLookup?
@@ -43,7 +43,7 @@ struct IdentifierView: View {
                 if byHash {
                     Text("The 64-character hash, as it appears in the ban list or the Worker’s logs.")
                 } else {
-                    Text(kind.explanation) + Text(verbatim: " ") + Text("The Worker hashes the value and never stores it.")
+                    ValueFooter(kind: kind, text: text)
                 }
             }
             Section {
@@ -83,6 +83,7 @@ struct IdentifierView: View {
         }
         .onChange(of: kind) { result = nil }
         .onChange(of: byHash) { result = nil }
+        .onChange(of: text) { result = nil }
         .sheet(item: $banTarget, onDismiss: refresh) { BanSheet(session: session, target: $0) }
         .sheet(item: $unbanTarget, onDismiss: refresh) { UnbanSheet(session: session, target: $0) }
     }
@@ -112,6 +113,11 @@ struct IdentifierView: View {
                     Button("Ban…", systemImage: "nosign") {
                         banTarget = BanTarget(kind: kind, identifier: .hash(result.hash))
                     }
+                }
+            }
+            if kind == .install, let ref = SupportCode.ref(installHash: result.hash) {
+                NavigationLink(value: Destination.device(ref: ref)) {
+                    LabeledContent("Device") { SupportCodeText(ref: ref, font: .system(.body, design: .monospaced)) }
                 }
             }
         } header: {

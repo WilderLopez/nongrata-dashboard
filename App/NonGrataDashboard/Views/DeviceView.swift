@@ -52,7 +52,7 @@ struct DeviceView: View {
                 Button("Copy Code", systemImage: "doc.on.doc") { Clipboard.copy(ref) }
             }
         }
-        .task(id: app) { await load() }
+        .task(id: "\(app ?? "")#\(session.changeCount)") { await load() }
         .refreshable { await load() }
         .confirmationDialog("Unban this device?", isPresented: $isConfirmingUnban, titleVisibility: .visible) {
             Button("Unban") { Task { await unban() } }
@@ -103,7 +103,7 @@ struct DeviceView: View {
                 ForEach(result.checks) { CheckRow(check: $0, showsRef: false) }
             }
         } header: {
-            Text("Last 30 days")
+            Text("Recent checks")
         } footer: {
             if result.checks.isEmpty {
                 Text("If the user was blocked recently, check the code: it is 8 letters and digits, and belongs to one app.")
@@ -131,7 +131,11 @@ struct DeviceView: View {
     }
 
     private func status(of result: RefLookup) -> Status {
-        if let unban = result.unban {
+        // A consumed unban stays on record: once the device checks in after it (banned again,
+        // say), that check tells its state.
+        if let unban = result.unban,
+           unban.consumedAt == nil || result.checks.first.map({ $0.createdAt <= unban.consumedAt! }) ?? true
+        {
             if let consumed = unban.consumedAt {
                 let when = consumed.formatted(.relative(presentation: .named))
                 return Status(title: "Unbanned", symbol: "checkmark.circle.fill", color: .green,

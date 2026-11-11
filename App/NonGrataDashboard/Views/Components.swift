@@ -341,6 +341,8 @@ struct WhenText: View {
 struct CheckRow: View {
     let check: Check
     var showsRef = true
+    /// How many checks of this device the row stands for, when the list groups them.
+    var count = 1
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
@@ -358,7 +360,12 @@ struct CheckRow: View {
                 }
             }
             Spacer()
-            WhenText(date: check.createdAt)
+            VStack(alignment: .trailing, spacing: 3) {
+                WhenText(date: check.createdAt)
+                if count > 1 {
+                    Text("\(count) checks").font(.caption).foregroundStyle(.secondary)
+                }
+            }
         }
         .accessibilityElement(children: .combine)
     }

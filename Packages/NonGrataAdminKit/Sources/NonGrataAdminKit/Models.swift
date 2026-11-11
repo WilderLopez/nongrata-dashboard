@@ -58,6 +58,24 @@ public enum SupportCode {
         input.utf8.count == 64 && input.utf8.allSatisfy(isLowerHex)
     }
 
+    /// The support code of the device an `install` hash belongs to: its first 8 characters,
+    /// uppercased (the Worker derives it the same way). `nil` unless `hash` is a hash.
+    public static func ref(installHash hash: String) -> String? {
+        isHash(hash) ? String(hash.prefix(8)).uppercased() : nil
+    }
+
+    /// What a typed value looks like, to warn when it is probably not the identifier itself.
+    public enum Shape: Sendable, Equatable {
+        case supportCode, hash, other
+    }
+
+    public static func shape(of input: String) -> Shape {
+        let value = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        if isHash(value.lowercased()) { return .hash }
+        if normalize(value) != nil { return .supportCode }
+        return .other
+    }
+
     private static func isUppercaseHex(_ b: UInt8) -> Bool {
         (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(b) || (UInt8(ascii: "A")...UInt8(ascii: "F")).contains(b)
     }
@@ -182,6 +200,31 @@ public struct Ban: Codable, Sendable, Hashable, Identifiable {
         try c.encode(reason, forKey: .reason)
         try c.encode(note, forKey: .note)
         try c.encodeMillis(createdAt, forKey: .createdAt)
+    }
+}
+
+/// One device in a list of checks: its newest check and how many of the listed ones are its.
+public struct DeviceActivity: Sendable, Hashable, Identifiable {
+    public var latest: Check
+    public var count: Int
+    public var id: String { latest.ref ?? latest.id }
+}
+
+extension Array where Element == Check {
+    /// One entry per support code, in the order of each device's first check in the list (newest
+    /// first, as the Worker sends them). Checks without a support code stay one per entry.
+    public func groupedByDevice() -> [DeviceActivity] {
+        var groups: [DeviceActivity] = []
+        var index: [String: Int] = [:]
+        for check in self {
+            if let ref = check.ref, let i = index[ref] {
+                groups[i].count += 1
+            } else {
+                if let ref = check.ref { index[ref] = groups.count }
+                groups.append(DeviceActivity(latest: check, count: 1))
+            }
+        }
+        return groups
     }
 }
 
@@ -410,6 +453,19 @@ public struct UnbanRequest: Encodable, Sendable, Hashable {
             case .hash(let h): try c.encode(h, forKey: .hash)
             }
         }
+    }
+}
+
+extension UnbanRequest {
+    /// Unbans one identifier and, when it is the hash of an `install`, the whole device it
+    /// belongs to (by its support code). Removing a hash alone frees no device that is blocked:
+    /// Apple's flag stays set and the device adds its identifiers back on its next check.
+    public static func identifier(app: String, kind: IdentifierKind, _ identifier: IdentifierInput) -> UnbanRequest {
+        var ref: String?
+        if kind == .install, case .hash(let hash) = identifier {
+            ref = SupportCode.ref(installHash: hash)
+        }
+        return UnbanRequest(app: app, ref: ref, kind: kind, identifier: identifier)
     }
 }
 

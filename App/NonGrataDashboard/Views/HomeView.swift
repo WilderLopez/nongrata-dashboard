@@ -11,7 +11,7 @@ struct HomeView: View {
     let session: WorkerSession
 
     @State private var code = ""
-    @State private var recent: [Check] = []
+    @State private var recent: [DeviceActivity] = []
     @State private var banCount: BanCount?
     @State private var error: String?
     @State private var isLoading = false
@@ -184,11 +184,11 @@ struct HomeView: View {
                 Label("Nothing blocked in the last 30 days.", systemImage: "checkmark.circle")
                     .foregroundStyle(.secondary)
             } else {
-                ForEach(recent) { check in
-                    if let ref = check.ref {
-                        NavigationLink(value: Destination.device(ref: ref)) { CheckRow(check: check) }
+                ForEach(recent) { device in
+                    if let ref = device.latest.ref {
+                        NavigationLink(value: Destination.device(ref: ref)) { CheckRow(check: device.latest, count: device.count) }
                     } else {
-                        CheckRow(check: check)
+                        CheckRow(check: device.latest)
                     }
                 }
             }
@@ -259,9 +259,9 @@ struct HomeView: View {
         isLoading = true
         defer { isLoading = false }
         do {
-            async let checks = session.client.checks(app: app, blocked: true, limit: 5)
+            async let checks = session.client.checks(app: app, blocked: true, limit: 100)
             async let bans = session.client.bans(app: app, limit: 100)
-            recent = try await checks.items
+            recent = Array(try await checks.items.groupedByDevice().prefix(5))
             let page = try await bans
             banCount = page.nextCursor == nil ? .exact(page.items.count) : .atLeast(page.items.count)
             error = nil

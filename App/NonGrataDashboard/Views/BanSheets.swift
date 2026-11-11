@@ -23,7 +23,7 @@ struct BanSheet: View {
     var target: BanTarget?
 
     @Environment(\.dismiss) private var dismiss
-    @State private var kind: IdentifierKind = .idfv
+    @State private var kind: IdentifierKind = .install
     @State private var byHash = false
     @State private var text = ""
     @State private var note = ""
@@ -58,7 +58,7 @@ struct BanSheet: View {
                     if byHash {
                         Text("The 64-character hash, as it appears in the ban list or the Worker’s logs.")
                     } else {
-                        Text(kind.explanation) + Text(verbatim: " ") + Text("The Worker hashes the value and never stores it.")
+                        ValueFooter(kind: kind, text: text)
                     }
                 }
                 Section {
@@ -95,7 +95,7 @@ struct BanSheet: View {
             .confirmationDialog("Ban this identifier?", isPresented: $isConfirming, titleVisibility: .visible) {
                 Button("Ban", role: .destructive) { Task { await ban() } }
             } message: {
-                Text("Devices that carry it are blocked the next time they open the app, and the ban spreads to their other identifiers. You will confirm with Face ID, Touch ID or your passcode.")
+                Text("Devices that carry it are blocked the next time the app checks with the Worker: at launch, or when it comes back to the screen after a while (6 hours by default). The ban spreads to their other identifiers. You will confirm with Face ID, Touch ID or your passcode.")
             }
             .interactiveDismissDisabled(isWorking)
         }
@@ -134,7 +134,8 @@ struct BanSheet: View {
     }
 }
 
-/// Unban one identifier (a device by its support code is unbanned from its own screen).
+/// Unban one identifier. The hash of an `install` also unbans its whole device by its support
+/// code; any other identifier is removed alone.
 struct UnbanSheet: View {
     let session: WorkerSession
     let target: UnbanTarget
@@ -147,6 +148,11 @@ struct UnbanSheet: View {
 
     private var app: String? { session.currentApp?.name }
 
+    /// Set when this unbans the whole device too.
+    private var deviceRef: String? {
+        app.flatMap { UnbanRequest.identifier(app: $0, kind: target.kind, target.identifier).ref }
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -156,8 +162,15 @@ struct UnbanSheet: View {
                     case .hash(let hash): LabeledContent("Hash") { CodeText(text: hash) }
                     case .value(let value): LabeledContent("Value") { CodeText(text: value) }
                     }
+                    if let deviceRef {
+                        LabeledContent("Support code") { SupportCodeText(ref: deviceRef, font: .system(.body, design: .monospaced)) }
+                    }
                 } footer: {
-                    Text("Removes only this identifier from the list. Other identifiers of the same device stay banned; to free a whole device, unban it by its support code.")
+                    if let deviceRef {
+                        Text("This is the device’s install ID, so the whole device is unbanned: \(deviceRef). On its next check Apple’s flag is cleared and every identifier it carries leaves the list.")
+                    } else {
+                        Text("Removes only this identifier from the list. That alone does not free a device that is blocked: Apple’s flag stays set and the device adds its identifiers back on its next check. To free a whole device, unban it by its support code.")
+                    }
                 }
                 if let error {
                     Section { ErrorBanner(message: error) }
@@ -203,15 +216,39 @@ struct UnbanSheet: View {
         isWorking = true
         defer { isWorking = false }
         do {
-            let response = try await session.client.unban(UnbanRequest(app: app, kind: target.kind, identifier: target.identifier))
+            let response = try await session.client.unban(.identifier(app: app, kind: target.kind, target.identifier))
             session.noteChange()
-            result = response.removed == true
-                ? String(localized: "Removed from the ban list.")
-                : String(localized: "It was not on the ban list.")
+            if response.unbanScheduled == true {
+                result = String(localized: "Unbanned. The device is let back in on its next check.")
+            } else {
+                result = response.removed == true
+                    ? String(localized: "Removed from the ban list.")
+                    : String(localized: "It was not on the ban list.")
+            }
             error = nil
         } catch is CancellationError {
         } catch {
             self.error = ErrorText.message(for: error)
+        }
+    }
+}
+
+/// Footer of a value field: what the type is, and a warning when the value looks like a support
+/// code or a hash, which would be hashed as if it were the identifier and never match.
+struct ValueFooter: View {
+    let kind: IdentifierKind
+    let text: String
+
+    var body: some View {
+        switch SupportCode.shape(of: text) {
+        case .supportCode where kind != .user:
+            Label("This looks like a support code. To find or unban a device by it, use “Find a device” on the home screen.", systemImage: "exclamationmark.triangle")
+                .foregroundStyle(.orange)
+        case .hash:
+            Label("This looks like a hash. Turn on “I have the hash”, or it will be hashed again and match nothing.", systemImage: "exclamationmark.triangle")
+                .foregroundStyle(.orange)
+        default:
+            Text(kind.explanation) + Text(verbatim: " ") + Text("The Worker hashes the value and never stores it.")
         }
     }
 }

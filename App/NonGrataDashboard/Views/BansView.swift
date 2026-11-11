@@ -158,6 +158,9 @@ private struct BanDetailSheet: View {
             Form {
                 Section {
                     LabeledContent("Type") { Label(ban.kind.title, systemImage: ban.kind.symbol) }
+                    if ban.kind == .install, let ref = SupportCode.ref(installHash: ban.hash) {
+                        LabeledContent("Support code") { SupportCodeText(ref: ref, font: .system(.body, design: .monospaced)) }
+                    }
                     LabeledContent("Origin") { Text(ban.reason.title) }
                     LabeledContent("Since") { Text(ban.createdAt, format: .dateTime.day().month().year().hour().minute()) }
                     if let note = ban.note, !note.isEmpty {
