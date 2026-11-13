@@ -16,15 +16,17 @@ struct IdentifierView: View {
     @State private var banTarget: BanTarget?
     @State private var unbanTarget: UnbanTarget?
     @State private var outcome: String?
+    /// What the result on screen was looked up as.
+    @State private var lookedUp: IdentifierInput?
+    /// A user ID with the shape of a hash, waiting for the person to say which it is.
+    @State private var hashOrUserID: HashOrUserID?
     @FocusState private var isFocused: Bool
 
     private var app: String? { session.currentApp?.name }
 
-    private var input: IdentifierInput? {
-        let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if byHash { return SupportCode.isHash(value.lowercased()) ? .hash(value.lowercased()) : nil }
-        return value.isEmpty ? nil : .value(value)
-    }
+    /// A pasted hash is looked up as a hash whatever the switch says: as a value the Worker
+    /// would hash it again and answer that it is not banned.
+    private var entry: IdentifierEntry { IdentifierEntry(kind: kind, text: text, byHash: byHash) }
 
     var body: some View {
         Form {
@@ -41,17 +43,17 @@ struct IdentifierView: View {
                         .textInputAutocapitalization(.never)
                         .submitLabel(.search)
                         #endif
-                        .onSubmit { Task { await lookUp() } }
+                        .onSubmit { submit() }
                     if isLoading {
                         ProgressView()
                     } else {
                         Button {
-                            Task { await lookUp() }
+                            submit()
                         } label: {
                             Image(systemName: "arrow.right.circle.fill").font(.title2)
                         }
                         .buttonStyle(.borderless)
-                        .disabled(input == nil)
+                        .disabled(entry.input == nil && !entry.needsChoice)
                         .accessibilityLabel("Look Up")
                     }
                 }
@@ -71,8 +73,16 @@ struct IdentifierView: View {
         #endif
         .hidesKeyboard { isFocused = false }
         .onChange(of: kind) { clear() }
-        .onChange(of: byHash) { clear() }
-        .onChange(of: text) { clear() }
+        // Answering "It Is a Hash" turns the switch on for the look-up it starts: that result stays.
+        .onChange(of: byHash) { if entry.input == nil || entry.input != lookedUp { clear() } }
+        .onChange(of: text) {
+            clear()
+            if !byHash, case .hash = entry { byHash = true }
+        }
+        .asksHashOrUserID($hashOrUserID) { chosen in
+            if case .hash = chosen { byHash = true }
+            Task { await lookUp(as: chosen) }
+        }
         .sheet(item: $banTarget, onDismiss: refresh) { BanSheet(session: session, target: $0) }
         .confirmationDialog(Unbanning.title(unbanTarget, app: app),
                             isPresented: Binding(get: { unbanTarget != nil }, set: { if !$0 { unbanTarget = nil } }),
@@ -125,21 +135,31 @@ struct IdentifierView: View {
 
     private func clear() {
         result = nil
+        lookedUp = nil
         outcome = nil
         error = nil
     }
 
     private func refresh() {
-        if result != nil { Task { await lookUp() } }
+        if result != nil, let lookedUp { Task { await lookUp(as: lookedUp) } }
     }
 
-    private func lookUp() async {
-        guard let app, let input, !isLoading else { return }
+    private func submit() {
+        if case .hashOrUserID(let hash, let value) = entry {
+            hashOrUserID = HashOrUserID(hash: hash, value: value)
+        } else {
+            Task { await lookUp() }
+        }
+    }
+
+    private func lookUp(as chosen: IdentifierInput? = nil) async {
+        guard let app, let input = chosen ?? entry.input, !isLoading else { return }
         isFocused = false
         isLoading = true
         defer { isLoading = false }
         do {
             result = try await session.client.lookup(app: app, kind: kind, identifier: input)
+            lookedUp = input
             outcome = nil
             error = nil
         } catch is CancellationError {
@@ -151,7 +171,7 @@ struct IdentifierView: View {
     private func unban(_ target: UnbanTarget) async {
         do {
             let message = try await Unbanning.run(target, in: session)
-            await lookUp()
+            await lookUp(as: lookedUp)
             outcome = message
         } catch is CancellationError {
         } catch {

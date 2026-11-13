@@ -202,6 +202,7 @@ public final class DemoWorker: HTTPTransport {
                 let unban = state.pendingUnbans[r].map { DemoUnban(created_at: $0.milliseconds, consumed_at: nil) }
                 return ok(DemoRefLookup(app: appName, ref: r, unban: unban, checks: Array(checks)))
             }
+            if valueIsHash(kind: query["kind"], value: query["value"], hash: query["hash"]) { return error(400, "value is a hash") }
             guard let hash = resolveHash(state, kind: query["kind"], value: query["value"], hash: query["hash"]) else {
                 return error(400, "missing ref, value or hash")
             }
@@ -209,6 +210,9 @@ public final class DemoWorker: HTTPTransport {
         case (.post, "/v1/admin/ban"):
             guard let kindName = body["kind"] as? String, let kind = IdentifierKind(rawValue: kindName) else {
                 return error(400, "invalid kind")
+            }
+            if valueIsHash(kind: kindName, value: body["value"] as? String, hash: body["hash"] as? String) {
+                return error(400, "value is a hash")
             }
             guard let hash = resolveHash(state, kind: kindName, value: body["value"] as? String, hash: body["hash"] as? String) else {
                 return error(400, "missing value or hash")
@@ -232,6 +236,9 @@ public final class DemoWorker: HTTPTransport {
             let ref = (body["ref"] as? String).flatMap(SupportCode.normalize)
             if body["ref"] != nil, ref == nil { return error(400, "invalid ref") }
             let kindName = body["kind"] as? String
+            if valueIsHash(kind: kindName, value: body["value"] as? String, hash: body["hash"] as? String) {
+                return error(400, "value is a hash")
+            }
             let hash = resolveHash(state, kind: kindName, value: body["value"] as? String, hash: body["hash"] as? String)
             guard ref != nil || hash != nil else { return error(400, "missing value, hash or ref") }
             if let hash {
@@ -258,6 +265,14 @@ public final class DemoWorker: HTTPTransport {
     }
 
     // MARK: - Helpers
+
+    /// Like the Worker: a hash in `value` would be hashed again and match nothing. A `user`
+    /// value may have that shape and is accepted.
+    private func valueIsHash(kind: String?, value: String?, hash: String?) -> Bool {
+        if let hash, SupportCode.isHash(hash) { return false }
+        guard let kind, ["idfv", "install", "icloud"].contains(kind), let value else { return false }
+        return SupportCode.isHash(value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+    }
 
     private func resolveHash(_ state: AppState, kind: String?, value: String?, hash: String?) -> String? {
         if let hash, SupportCode.isHash(hash) { return hash }

@@ -40,6 +40,8 @@ struct BanSheet: View {
     @State private var error: String?
     /// The device's pending unban this ban would cancel, waiting for the second confirmation.
     @State private var unbanToCancel: PendingUnban?
+    /// A user ID with the shape of a hash, waiting for the person to say which it is.
+    @State private var hashOrUserID: HashOrUserID?
     @FocusState private var focus: Field?
 
     private var app: String? { session.currentApp?.name }
@@ -47,11 +49,9 @@ struct BanSheet: View {
     /// The identifier was chosen before (a device, a looked-up result): only the note is asked.
     private var isPrefilled: Bool { target?.identifier != nil }
 
-    private var input: IdentifierInput? {
-        let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if byHash { return SupportCode.isHash(value.lowercased()) ? .hash(value.lowercased()) : nil }
-        return value.isEmpty ? nil : .value(value)
-    }
+    /// A pasted hash goes out as a hash whatever the switch says: as a value the Worker would
+    /// hash it again and the ban would never match.
+    private var entry: IdentifierEntry { IdentifierEntry(kind: kind, text: text, byHash: byHash) }
 
     var body: some View {
         NavigationStack {
@@ -93,8 +93,14 @@ struct BanSheet: View {
                     if isWorking {
                         ProgressView()
                     } else {
-                        Button("Ban") { Task { await ban() } }
-                            .disabled(input == nil || app == nil)
+                        Button("Ban") {
+                            if case .hashOrUserID(let hash, let value) = entry {
+                                hashOrUserID = HashOrUserID(hash: hash, value: value)
+                            } else {
+                                Task { await ban() }
+                            }
+                        }
+                        .disabled((entry.input == nil && !entry.needsChoice) || app == nil)
                     }
                 }
             }
@@ -111,6 +117,13 @@ struct BanSheet: View {
         #if os(macOS)
         .frame(minWidth: 460, minHeight: 360)
         #endif
+        .asksHashOrUserID($hashOrUserID) { chosen in
+            if case .hash = chosen { byHash = true }
+            Task { await ban(as: chosen) }
+        }
+        .onChange(of: text) {
+            if !byHash, case .hash = entry { byHash = true }
+        }
         .onAppear {
             guard let target else {
                 focus = .value
@@ -152,8 +165,8 @@ struct BanSheet: View {
 
     /// The sheet is the first confirmation. A ban that would cancel a pending unban (the Worker
     /// keeps the last decision) is checked for first and asks a second time.
-    private func ban(cancellingUnban: Bool = false) async {
-        guard let input, let app, !isWorking else { return }
+    private func ban(as chosen: IdentifierInput? = nil, cancellingUnban: Bool = false) async {
+        guard let input = chosen ?? entry.input, let app, !isWorking else { return }
         focus = nil
         isWorking = true
         defer { isWorking = false }
@@ -216,16 +229,40 @@ struct IdentifierFooter: View {
         if byHash {
             Text("The 64-character hash from the ban list or the Worker’s logs.")
         } else {
-            switch SupportCode.shape(of: text) {
-            case .supportCode where kind != .user:
+            switch IdentifierEntry(kind: kind, text: text, byHash: false) {
+            case .supportCode:
                 Label("This looks like a support code. Find it on the home screen instead.", systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.orange)
             case .hash:
-                Label("This looks like a hash. Turn on “I have the hash”.", systemImage: "exclamationmark.triangle")
+                Text("This is a hash, so it is used as it is.")
+            case .hashOrUserID:
+                Label("This looks like a hash. If it is one, turn on “I have the hash”.", systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.orange)
-            default:
+            case .empty, .value, .notAHash:
                 Text(kind.explanation)
             }
+        }
+    }
+}
+
+/// The two readings of 64 hex characters typed as a user ID.
+struct HashOrUserID: Identifiable, Hashable {
+    var hash: String
+    var value: String
+    var id: String { value }
+}
+
+extension View {
+    /// Asks which one it is. Nothing is sent until the person says: a hash sent as a value is
+    /// hashed again, and a user ID sent as a hash is not hashed at all.
+    func asksHashOrUserID(_ choice: Binding<HashOrUserID?>, onChoice: @escaping (IdentifierInput) -> Void) -> some View {
+        confirmationDialog("Is this a hash?",
+                           isPresented: Binding(get: { choice.wrappedValue != nil }, set: { if !$0 { choice.wrappedValue = nil } }),
+                           titleVisibility: .visible, presenting: choice.wrappedValue) { choice in
+            Button("It Is a Hash") { onChoice(.hash(choice.hash)) }
+            Button("It Is the User ID") { onChoice(.value(choice.value)) }
+        } message: { _ in
+            Text("A hash is used as it is. A user ID is hashed first.")
         }
     }
 }

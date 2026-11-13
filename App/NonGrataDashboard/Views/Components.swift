@@ -23,6 +23,9 @@ enum ErrorText {
 
     static func message(for error: AdminError) -> String {
         switch error {
+        case .badRequest("value is a hash"):
+            // The forms send a pasted hash as a hash; this is for whatever still gets there.
+            return String(localized: "That is a hash, not the identifier. Turn on “I have the hash”.")
         case .badRequest(let reason):
             return reason
         case .invalidPairing:

@@ -31,6 +31,16 @@
         }
       }
     },
+    "A hash is used as it is. A user ID is hashed first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un hash se usa tal cual. Un ID de usuario se convierte en hash primero."
+          }
+        }
+      }
+    },
     "A new key is created in this device’s Secure Enclave. You will confirm with Face ID, Touch ID or your passcode.": {
       "localizations": {
         "es": {
@@ -987,6 +997,36 @@
         }
       }
     },
+    "Is this a hash?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Es un hash?"
+          }
+        }
+      }
+    },
+    "It Is a Hash": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es un hash"
+          }
+        }
+      }
+    },
+    "It Is the User ID": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es el ID de usuario"
+          }
+        }
+      }
+    },
     "It gets back in the next time it opens the app.": {
       "localizations": {
         "es": {
@@ -1813,6 +1853,16 @@
         }
       }
     },
+    "That is a hash, not the identifier. Turn on “I have the hash”.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eso es un hash, no el identificador. Activa «Tengo el hash»."
+          }
+        }
+      }
+    },
     "The 64-character hash from the ban list or the Worker’s logs.": {
       "localizations": {
         "es": {
@@ -2093,6 +2143,16 @@
         }
       }
     },
+    "This is a hash, so it is used as it is.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esto es un hash, así que se usa tal cual."
+          }
+        }
+      }
+    },
     "This is device %@’s install ID, so the whole device is unbanned. Its automatic bans leave the list now, and it gets back in on its next check.": {
       "localizations": {
         "es": {
@@ -2133,12 +2193,12 @@
         }
       }
     },
-    "This looks like a hash. Turn on “I have the hash”.": {
+    "This looks like a hash. If it is one, turn on “I have the hash”.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parece un hash. Activa «Tengo el hash»."
+            "value": "Parece un hash. Si lo es, activa «Tengo el hash»."
           }
         }
       }

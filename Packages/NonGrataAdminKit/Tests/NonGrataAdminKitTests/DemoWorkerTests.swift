@@ -108,4 +108,21 @@ struct DemoWorkerTests {
         await #expect(throws: AdminError.badRequest("invalid ref")) { _ = try await c.lookup(app: "myapp", ref: "XYZ") }
         await #expect(throws: AdminError.badRequest("invalid cursor")) { _ = try await c.log(app: "myapp", cursor: "garbage!") }
     }
+
+    @Test("A hash sent as a value is refused, except as a user ID")
+    func valueIsAHash() async throws {
+        let c = client
+        let hash = String(repeating: "aa11deb2", count: 8)
+        await #expect(throws: AdminError.badRequest("value is a hash")) {
+            _ = try await c.ban(BanRequest(app: "myapp", kind: .icloud, identifier: .value(hash)))
+        }
+        await #expect(throws: AdminError.badRequest("value is a hash")) {
+            _ = try await c.lookup(app: "myapp", kind: .install, identifier: .value(" \(hash.uppercased())\n"))
+        }
+        await #expect(throws: AdminError.badRequest("value is a hash")) {
+            _ = try await c.unban(.identifier(app: "myapp", kind: .idfv, .value(hash)))
+        }
+        #expect(try await c.ban(BanRequest(app: "myapp", kind: .icloud, identifier: .hash(hash))).hash == hash)
+        #expect(try await c.ban(BanRequest(app: "myapp", kind: .user, identifier: .value(hash))).hash != hash)
+    }
 }
