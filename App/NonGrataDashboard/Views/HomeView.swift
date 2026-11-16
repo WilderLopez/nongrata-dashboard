@@ -228,7 +228,9 @@ struct HomeView: View {
             recent = Array(page.items.groupedByDevice().prefix(5))
             if !usesSidebar {
                 let bans = try await session.client.bans(app: app, limit: 100)
-                banCount = bans.nextCursor == nil ? .exact(bans.items.count) : .atLeast(bans.items.count)
+                // Devices, not hashes: a device banned by three identifiers counts once.
+                let count = bans.items.groupedByDevice().count
+                banCount = bans.nextCursor == nil ? .exact(count) : .atLeast(count)
             }
             error = nil
         } catch is CancellationError {

@@ -10,16 +10,24 @@ struct BanTarget: Identifiable, Hashable {
     var id: String { "\(kind.rawValue):\(String(describing: identifier))" }
 }
 
-/// What an unban removes: one identifier of the current app. The hash of an `install` also
-/// unbans its whole device by its support code.
-struct UnbanTarget: Identifiable, Hashable {
-    var kind: IdentifierKind
-    var identifier: IdentifierInput
-    var id: String { "\(kind.rawValue):\(String(describing: identifier))" }
+/// What an unban removes in the current app: one identifier (the hash of an `install` also
+/// unbans its whole device by its support code), or a row of the banned list.
+enum UnbanTarget: Identifiable, Hashable {
+    case identifier(IdentifierKind, IdentifierInput)
+    case row(BanGroup)
 
-    /// The support code of the device this unbans as a whole, if it does.
-    func deviceRef(app: String) -> String? {
-        UnbanRequest.identifier(app: app, kind: kind, identifier).ref
+    var id: String {
+        switch self {
+        case .identifier(let kind, let identifier): "\(kind.rawValue):\(String(describing: identifier))"
+        case .row(let group): group.id
+        }
+    }
+
+    func request(app: String) -> UnbanRequest {
+        switch self {
+        case .identifier(let kind, let identifier): .identifier(app: app, kind: kind, identifier)
+        case .row(let group): group.unbanRequest(app: app)
+        }
     }
 }
 
@@ -188,26 +196,27 @@ struct BanSheet: View {
     }
 }
 
-/// Unbanning one identifier, shared by the screens that offer it: the confirmation's words, the
+/// Unbanning an identifier or a row of the banned list, shared by the screens that offer it: the confirmation's words, the
 /// request, and the outcome in words.
 @MainActor
 enum Unbanning {
     static func title(_ target: UnbanTarget?, app: String?) -> Text {
-        guard let target else { return Text(verbatim: "") }
-        return app.flatMap(target.deviceRef(app:)) != nil ? Text("Unban this device?") : Text("Unban this identifier?")
+        guard let target, let app else { return Text(verbatim: "") }
+        return target.request(app: app).ref != nil ? Text("Unban this device?") : Text("Unban this identifier?")
     }
 
     static func message(_ target: UnbanTarget, app: String?) -> Text {
-        if let ref = app.flatMap(target.deviceRef(app:)) {
-            return Text("This is device \(ref)’s install ID, so the whole device is unbanned. Its automatic bans leave the list now, and it gets back in on its next check.")
+        guard let ref = app.flatMap({ target.request(app: $0).ref }) else {
+            return Text("Only this identifier leaves the list. A blocked device stays blocked: to free it, unban it by its support code.")
         }
-        return Text("Only this identifier leaves the list. A blocked device stays blocked: to free it, unban it by its support code.")
+        if case .row = target { return Text("It gets back in the next time it opens the app.") }
+        return Text("This is device \(ref)’s install ID, so the whole device is unbanned. Its automatic bans leave the list now, and it gets back in on its next check.")
     }
 
     /// Runs the unban and says what happened.
     static func run(_ target: UnbanTarget, in session: WorkerSession) async throws -> String {
         guard let app = session.currentApp?.name else { throw CancellationError() }
-        let response = try await session.client.unban(.identifier(app: app, kind: target.kind, target.identifier))
+        let response = try await session.client.unban(target.request(app: app))
         session.noteChange()
         if response.unbanScheduled == true {
             return String(localized: "Unbanned. Its automatic bans left the list, and the device gets back in on its next check.")

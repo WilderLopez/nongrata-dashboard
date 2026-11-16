@@ -3,8 +3,9 @@
 import NonGrataAdminKit
 import SwiftUI
 
-/// Everyone banned in the current app, newest first, with infinite scroll. Above them, the
-/// devices unbanned by support code that have not opened the app since.
+/// Everyone banned in the current app, newest first, with infinite scroll: one row per device,
+/// whatever the number of identifiers it is banned by, and one per ban the Worker cannot tie to
+/// a device. Above them, the devices unbanned by support code that have not opened the app since.
 struct BansView: View {
     let session: WorkerSession
 
@@ -14,7 +15,7 @@ struct BansView: View {
     @State private var paginator = Paginator<Ban> { _ in Page(app: "", items: [], nextCursor: nil) }
     @State private var pending: [PendingUnban] = []
     @State private var isBanning = false
-    @State private var selected: Ban?
+    @State private var selected: BanGroup?
     @State private var unbanTarget: UnbanTarget?
     @State private var unbanError: String?
 
@@ -29,12 +30,17 @@ struct BansView: View {
 
     private var isFiltering: Bool { kind != nil || reason != nil }
 
+    /// The bans of one device may come in different pages: the rows are regrouped as they load.
     /// The Worker has no text search, so the search field filters the loaded pages; the list's
     /// footer keeps asking for more while the matches do not fill the screen.
-    private var visible: [Ban] {
+    private var visible: [BanGroup] {
+        let groups = paginator.items.groupedByDevice()
         let query = search.trimmingCharacters(in: .whitespaces).lowercased()
-        guard !query.isEmpty else { return paginator.items }
-        return paginator.items.filter { $0.hash.hasPrefix(query) || ($0.note?.lowercased().contains(query) ?? false) }
+        guard !query.isEmpty else { return groups }
+        return groups.filter { group in
+            (group.ref?.lowercased().hasPrefix(query) ?? false)
+                || group.bans.contains { $0.hash.hasPrefix(query) || ($0.note?.lowercased().contains(query) ?? false) }
+        }
     }
 
     var body: some View {
@@ -57,16 +63,19 @@ struct BansView: View {
                 }
             }
             Section {
-                ForEach(visible) { ban in
-                    Button { selected = ban } label: { BanRow(ban: ban) }
-                        .buttonStyle(.plain)
-                        .onAppear { Task { await paginator.loadMoreIfNeeded(after: ban) } }
-                        .swipeActions {
-                            if session.canModify {
-                                Button("Unban") { unbanTarget = UnbanTarget(kind: ban.kind, identifier: .hash(ban.hash)) }
-                                    .tint(.green)
-                            }
+                ForEach(visible) { group in
+                    Button { selected = group } label: {
+                        // Unbanned by support code alone, its manual ban stays until its next check.
+                        BanRow(group: group, isUnbanPending: pending.contains { $0.ref == group.ref })
+                    }
+                    .buttonStyle(.plain)
+                    .onAppear { Task { await paginator.loadMoreIfNeeded(after: group.bans[group.bans.count - 1]) } }
+                    .swipeActions {
+                        if session.canModify {
+                            Button("Unban") { unbanTarget = .row(group) }
+                                .tint(.green)
                         }
+                    }
                 }
                 PaginationFooter(paginator: paginator)
             }
@@ -123,7 +132,7 @@ struct BansView: View {
             await loadPending()
         }
         .sheet(isPresented: $isBanning) { BanSheet(session: session) }
-        .sheet(item: $selected) { BanDetailSheet(session: session, ban: $0) }
+        .sheet(item: $selected) { BanDetailSheet(session: session, group: $0) }
         .confirmationDialog(Unbanning.title(unbanTarget, app: app),
                             isPresented: Binding(get: { unbanTarget != nil }, set: { if !$0 { unbanTarget = nil } }),
                             titleVisibility: .visible, presenting: unbanTarget) { target in
@@ -159,52 +168,66 @@ struct BansView: View {
     }
 }
 
+/// A device by its support code and the kinds it is banned by, or a lone ban by its kind.
 private struct BanRow: View {
-    let ban: Ban
-
-    private var isAutomatic: Bool { ban.reason == .propagated }
+    let group: BanGroup
+    var isUnbanPending = false
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Image(systemName: ban.kind.symbol)
+            Image(systemName: group.isDevice ? "iphone" : group.newest.kind.symbol)
                 .foregroundStyle(.secondary)
                 .frame(width: 24)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(ban.kind.title)
-                        .fontWeight(.medium)
-                        .foregroundStyle(isAutomatic ? .secondary : .primary)
-                    if isAutomatic {
+                    if let ref = group.ref {
+                        SupportCodeText(ref: ref)
+                            .foregroundStyle(group.isAutomatic ? .secondary : .primary)
+                    } else {
+                        Text(group.newest.kind.title)
+                            .fontWeight(.medium)
+                            .foregroundStyle(group.isAutomatic ? .secondary : .primary)
+                    }
+                    if isUnbanPending {
+                        Badge(text: "Unban pending", color: .orange)
+                    } else if group.isAutomatic {
                         Badge(text: "Automatic", color: .purple)
                     }
                 }
-                if let note = ban.note, !note.isEmpty {
+                if let note = group.note {
                     Text(note)
                         .font(.subheadline)
                         .lineLimit(2)
                 }
-                if ban.kind == .install, let ref = SupportCode.ref(installHash: ban.hash) {
-                    SupportCodeText(ref: ref, font: .system(.caption, design: .monospaced))
+                if group.isDevice {
+                    kinds
+                        .font(.caption)
                         .foregroundStyle(.secondary)
                 } else {
-                    Text(verbatim: "\(ban.hash.prefix(12))…")
+                    Text(verbatim: "\(group.newest.hash.prefix(12))…")
                         .font(.system(.caption, design: .monospaced))
                         .foregroundStyle(.tertiary)
                 }
             }
             Spacer()
-            WhenText(date: ban.createdAt)
+            WhenText(date: group.newest.createdAt)
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
+
+    /// "Device (idfv), Install, iCloud account", as one text so it wraps like a sentence.
+    private var kinds: Text {
+        group.kinds.dropFirst().reduce(Text(group.kinds[0].title)) { $0 + Text(verbatim: ", ") + Text($1.title) }
+    }
 }
 
-/// One ban in full: what it is, why, since when, and the way out.
+/// One row in full: the device and each of its bans (what it is, why, since when), and the way
+/// out.
 private struct BanDetailSheet: View {
     let session: WorkerSession
-    let ban: Ban
+    let group: BanGroup
 
     @Environment(\.dismiss) private var dismiss
     @State private var isConfirming = false
@@ -212,45 +235,41 @@ private struct BanDetailSheet: View {
     @State private var outcome: String?
     @State private var error: String?
 
-    private var target: UnbanTarget { UnbanTarget(kind: ban.kind, identifier: .hash(ban.hash)) }
+    private var target: UnbanTarget { .row(group) }
 
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    LabeledContent("Type") { KindValue(kind: ban.kind) }
-                    if ban.kind == .install, let ref = SupportCode.ref(installHash: ban.hash) {
-                        LabeledContent("Support code") { SupportCodeText(ref: ref) }
-                    }
-                    LabeledContent("Origin") { Text(ban.reason.title) }
-                    LabeledContent("Since") { Text(ban.createdAt, format: .dateTime.day().month().year().hour().minute()) }
-                    if let note = ban.note, !note.isEmpty {
-                        LabeledContent("Note", value: note)
-                    }
-                    DisclosureGroup("Hash") {
-                        CodeText(text: ban.hash)
-                        Button("Copy Hash", systemImage: "doc.on.doc") { Clipboard.copy(ban.hash) }
-                    }
-                } footer: {
-                    Text(ban.reason.explanation)
-                }
-                if session.canModify {
+                // A device has a ban per identifier below: its one action stays on top.
+                if let ref = group.ref {
                     Section {
-                        if let outcome {
-                            Label(outcome, systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                        } else if isWorking {
-                            ProgressView().frame(maxWidth: .infinity)
-                        } else {
-                            Button("Unban…", systemImage: "lock.open") { isConfirming = true }
+                        LabeledContent("Support code") { SupportCodeText(ref: ref).textSelection(.enabled) }
+                    }
+                    unbanSection
+                }
+                ForEach(group.bans) { ban in
+                    Section {
+                        LabeledContent("Type") { KindValue(kind: ban.kind) }
+                        LabeledContent("Origin") { Text(ban.reason.title) }
+                        LabeledContent("Since") { Text(ban.createdAt, format: .dateTime.day().month().year().hour().minute()) }
+                        if let note = ban.note, !note.isEmpty {
+                            LabeledContent("Note", value: note)
                         }
-                        if let error { ErrorBanner(message: error) }
+                        DisclosureGroup("Hash") {
+                            CodeText(text: ban.hash)
+                            Button("Copy Hash", systemImage: "doc.on.doc") { Clipboard.copy(ban.hash) }
+                        }
+                    } footer: {
+                        Text(ban.reason.explanation)
                     }
                 }
+                if !group.isDevice { unbanSection }
             }
             .formStyle(.grouped)
             // A key of its own: "Ban" alone is the action, and a noun here.
-            .navigationTitle(String(localized: "Ban (details title)", defaultValue: "Ban",
-                                    comment: "Title of one ban's details: the noun, not the action"))
+            .navigationTitle(group.isDevice ? String(localized: "Device")
+                             : String(localized: "Ban (details title)", defaultValue: "Ban",
+                                      comment: "Title of one ban's details: the noun, not the action"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -268,6 +287,22 @@ private struct BanDetailSheet: View {
         #if os(macOS)
         .frame(minWidth: 460, minHeight: 380)
         #endif
+    }
+
+    @ViewBuilder
+    private var unbanSection: some View {
+        if session.canModify {
+            Section {
+                if let outcome {
+                    Label(outcome, systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                } else if isWorking {
+                    ProgressView().frame(maxWidth: .infinity)
+                } else {
+                    Button("Unban…", systemImage: "lock.open") { isConfirming = true }
+                }
+                if let error { ErrorBanner(message: error) }
+            }
+        }
     }
 
     private func unban() async {

@@ -53,4 +53,58 @@ struct DeviceHelpersTests {
         #expect(groups.map(\.count) == [2, 1, 1, 1])
         #expect(groups[0].latest.createdAt == Date(milliseconds: 5))
     }
+
+    private func ban(_ kind: IdentifierKind, _ name: String, ref: String?, _ ms: Int64, reason: BanReason = .propagated,
+                     note: String? = nil) -> Ban {
+        Ban(hash: Digest.sha256Hex(Data(name.utf8)), kind: kind, reason: reason, note: note,
+            createdAt: Date(milliseconds: ms), ref: ref)
+    }
+
+    @Test("Bans are grouped by device, newest device first; a ban without a support code stays alone")
+    func banGrouping() {
+        let install = Ban(hash: installHash, kind: .install, reason: .manual, note: "spam",
+                          createdAt: Date(milliseconds: 3), ref: "86E23EFE")
+        let groups = [ban(.icloud, "a", ref: "86E23EFE", 7), ban(.user, "b", ref: nil, 6, reason: .manual, note: ""),
+                      ban(.idfv, "c", ref: "F8B76CD0", 5), ban(.idfv, "d", ref: "86E23EFE", 4), install,
+                      ban(.icloud, "e", ref: nil, 2)].groupedByDevice()
+        #expect(groups.map(\.ref) == ["86E23EFE", nil, "F8B76CD0", nil])
+        #expect(groups.map(\.bans.count) == [3, 1, 1, 1])
+        #expect(Set(groups.map(\.id)).count == 4)
+        #expect(groups[0].newest.createdAt == Date(milliseconds: 7))
+        #expect(groups[0].kinds == [.idfv, .install, .icloud])
+        #expect(groups[0].note == "spam" && groups[1].note == nil)
+        #expect(groups.map(\.isAutomatic) == [false, false, true, true])
+        #expect(groups.map(\.isDevice) == [true, false, true, false])
+    }
+
+    @Test("Unbanning a row: a device by its support code, with its install hash when it is there; a lone ban by its hash")
+    func banGroupUnban() throws {
+        let install = Ban(hash: installHash, kind: .install, reason: .propagated, note: nil,
+                          createdAt: Date(milliseconds: 1), ref: "86E23EFE")
+        let whole = [ban(.idfv, "a", ref: "86E23EFE", 2), install].groupedByDevice()[0].unbanRequest(app: "myapp")
+        #expect(whole == UnbanRequest(app: "myapp", ref: "86E23EFE", kind: .install, identifier: .hash(installHash)))
+
+        let partial = [ban(.icloud, "a", ref: "86E23EFE", 2)].groupedByDevice()[0].unbanRequest(app: "myapp")
+        #expect(partial == UnbanRequest(app: "myapp", ref: "86E23EFE"))
+        #expect(try String(decoding: JSONEncoder().encode(partial), as: UTF8.self).contains("hash") == false)
+
+        let alone = ban(.icloud, "a", ref: nil, 2)
+        #expect([alone].groupedByDevice()[0].unbanRequest(app: "myapp")
+            == UnbanRequest(app: "myapp", kind: .icloud, identifier: .hash(alone.hash)))
+    }
+
+    @Test("A ban's support code: the Worker's, or the start of an install hash when it sends none")
+    func banRef() throws {
+        func decode(_ kind: String, ref: String) throws -> Ban {
+            let json = #"{"hash":"\#(installHash)","kind":"\#(kind)","reason":"propagated","note":null,"created_at":5\#(ref)}"#
+            return try JSONDecoder().decode(Ban.self, from: Data(json.utf8))
+        }
+        #expect(try decode("idfv", ref: #","ref":"F8B76CD0""#).ref == "F8B76CD0")
+        #expect(try decode("icloud", ref: #","ref":null"#).ref == nil)
+        #expect(try decode("icloud", ref: "").ref == nil, "a Worker from before the field")
+        #expect(try decode("install", ref: "").ref == "86E23EFE")
+        #expect(try decode("install", ref: #","ref":"86E23EFE""#).ref == "86E23EFE")
+        let again = try JSONDecoder().decode(Ban.self, from: JSONEncoder().encode(try decode("idfv", ref: #","ref":"F8B76CD0""#)))
+        #expect(again.ref == "F8B76CD0")
+    }
 }

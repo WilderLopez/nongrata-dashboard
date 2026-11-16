@@ -168,19 +168,24 @@ public struct Ban: Codable, Sendable, Hashable, Identifiable {
     public var reason: BanReason
     public var note: String?
     public var createdAt: Date
+    /// The support code of the device the ban belongs to: the bans with the same `ref` are one
+    /// device. `nil` when the Worker cannot tell (a manual ban of a kind other than `install`,
+    /// which may match several devices, or an automatic one from before it kept the device).
+    public var ref: String?
 
     public var id: String { hash }
 
-    public init(hash: String, kind: IdentifierKind, reason: BanReason, note: String?, createdAt: Date) {
+    public init(hash: String, kind: IdentifierKind, reason: BanReason, note: String?, createdAt: Date, ref: String? = nil) {
         self.hash = hash
         self.kind = kind
         self.reason = reason
         self.note = note
         self.createdAt = createdAt
+        self.ref = ref
     }
 
     enum CodingKeys: String, CodingKey {
-        case hash, kind, reason, note
+        case hash, kind, reason, note, ref
         case createdAt = "created_at"
     }
 
@@ -191,6 +196,9 @@ public struct Ban: Codable, Sendable, Hashable, Identifiable {
         reason = try c.decode(BanReason.self, forKey: .reason)
         note = try c.decodeIfPresent(String.self, forKey: .note)
         createdAt = try c.millis(.createdAt)
+        // A Worker from before `ref` does not send it: an `install` still says its device.
+        ref = try c.decodeIfPresent(String.self, forKey: .ref)
+            ?? (kind == .install ? SupportCode.ref(installHash: hash) : nil)
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -200,6 +208,61 @@ public struct Ban: Codable, Sendable, Hashable, Identifiable {
         try c.encode(reason, forKey: .reason)
         try c.encode(note, forKey: .note)
         try c.encodeMillis(createdAt, forKey: .createdAt)
+        try c.encode(ref, forKey: .ref)
+    }
+}
+
+/// One row of the banned list: a device with every ban that belongs to it (they share its
+/// support code), or one ban the Worker cannot tie to a device.
+public struct BanGroup: Sendable, Hashable, Identifiable {
+    /// The device's support code; `nil` for a ban on its own.
+    public let ref: String?
+    /// Newest first, as the Worker lists them. Never empty.
+    public private(set) var bans: [Ban]
+
+    public var id: String { ref ?? bans[0].hash }
+    public var newest: Ban { bans[0] }
+    public var isDevice: Bool { ref != nil }
+    /// Every ban came from the Worker, none from an administrator.
+    public var isAutomatic: Bool { bans.allSatisfy { $0.reason == .propagated } }
+    /// The newest note an administrator left.
+    public var note: String? { bans.lazy.compactMap(\.note).first { !$0.isEmpty } }
+    /// The kinds it is banned by, each once, in the order of `IdentifierKind.allCases`.
+    public var kinds: [IdentifierKind] { IdentifierKind.allCases.filter { kind in bans.contains { $0.kind == kind } } }
+
+    init(ref: String?, first: Ban) {
+        self.ref = ref
+        bans = [first]
+    }
+
+    fileprivate mutating func append(_ ban: Ban) { bans.append(ban) }
+
+    /// What unbans the row. A device goes by its support code, the complete unban: its
+    /// automatic bans leave the list at once and the rest on its next check. Its `install`
+    /// hash, when the group has it, goes along so that row leaves at once too. A ban on its own
+    /// is removed by its hash.
+    public func unbanRequest(app: String) -> UnbanRequest {
+        guard let ref else { return .identifier(app: app, kind: newest.kind, .hash(newest.hash)) }
+        guard let install = bans.first(where: { $0.kind == .install }) else { return UnbanRequest(app: app, ref: ref) }
+        return UnbanRequest(app: app, ref: ref, kind: .install, identifier: .hash(install.hash))
+    }
+}
+
+extension Array where Element == Ban {
+    /// One entry per device, in the order of each device's first ban in the list (newest first,
+    /// as the Worker sends them). Bans without a support code stay one per entry.
+    public func groupedByDevice() -> [BanGroup] {
+        var groups: [BanGroup] = []
+        var index: [String: Int] = [:]
+        for ban in self {
+            if let ref = ban.ref, let i = index[ref] {
+                groups[i].append(ban)
+            } else {
+                if let ref = ban.ref { index[ref] = groups.count }
+                groups.append(BanGroup(ref: ban.ref, first: ban))
+            }
+        }
+        return groups
     }
 }
 

@@ -107,7 +107,7 @@ struct IdentifierView: View {
                 }
                 if session.canModify {
                     Button("Unban…", systemImage: "lock.open") {
-                        unbanTarget = UnbanTarget(kind: ban.kind, identifier: .hash(ban.hash))
+                        unbanTarget = .identifier(ban.kind, .hash(ban.hash))
                     }
                 }
             } else {

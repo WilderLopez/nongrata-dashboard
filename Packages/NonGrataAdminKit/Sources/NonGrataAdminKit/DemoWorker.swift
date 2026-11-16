@@ -17,8 +17,6 @@ public final class DemoWorker: HTTPTransport {
         var checks: [Check]
         var log: [LogEntry]
         var pendingUnbans: [String: Date] = [:]
-        /// The device (its support code) that propagated each automatic ban, by hash.
-        var propagatedBy: [String: String] = [:]
     }
 
     private var apps: [String: AppState] = [:]
@@ -62,23 +60,27 @@ public final class DemoWorker: HTTPTransport {
         let t = now()
         let prefix = "\(summary.app)-ban-v1"
         let notes = ["spam", "chargeback fraud", "harassment reported by users", "ban evasion", nil, "bot signups", nil]
-        let kinds: [IdentifierKind] = [.idfv, .install, .icloud, .user, .idfv, .icloud]
         let refs = (0..<24).map { Self.ref(forInstall: "install-\(seed)-\($0)", prefix: prefix) }
+        // Six bans at a time, newest first: a device banned by its install ID with the two
+        // automatic bans its next check added, two bans the Worker cannot tie to a device, and a
+        // device banned that has not come back. The first six devices are the ones the checks
+        // below show blocked.
+        let pattern: [(kind: IdentifierKind, propagated: Bool)] = [
+            (.icloud, true), (.idfv, true), (.install, false), (.user, false), (.idfv, false), (.install, false),
+        ]
         var bans: [Ban] = []
-        var propagatedBy: [String: String] = [:]
         for i in 0..<banCount {
-            let kind = kinds[i % kinds.count]
-            let propagated = i % 3 == 2
-            let hash = Self.sha256Hex("\(prefix):\(kind.rawValue):sample-\(seed)-\(i)")
+            let (kind, propagated) = pattern[i % pattern.count]
+            let install = i % pattern.count == 5 ? "install-\(seed)-alone-\(i)" : "install-\(seed)-\(i / pattern.count * 4)"
+            let hash = Self.sha256Hex("\(prefix):\(kind.rawValue):\(kind == .install ? install : "sample-\(seed)-\(i)")")
             bans.append(Ban(
                 hash: hash,
                 kind: kind,
                 reason: propagated ? .propagated : .manual,
                 note: propagated ? nil : notes[i % notes.count],
-                createdAt: t.addingTimeInterval(-Double(i) * 3_600 * 7 - 600)
+                createdAt: t.addingTimeInterval(-Double(i) * 3_600 * 7 - 600),
+                ref: kind == .install || propagated ? Self.ref(forInstall: install, prefix: prefix) : nil
             ))
-            // The automatic bans belong to the devices the checks below show blocked.
-            if propagated { propagatedBy[hash] = refs[(i / 3) % 6 * 4] }
         }
         let intents = ["launch", "foreground", "login", "signup", "launch", "foreground"]
         var checks: [Check] = []
@@ -105,7 +107,6 @@ public final class DemoWorker: HTTPTransport {
 
         var state = AppState(summary: summary, prefix: prefix, bans: bans, checks: checks, log: log)
         state.pendingUnbans[refs[3]] = t.addingTimeInterval(-86_400 * 2)
-        state.propagatedBy = propagatedBy
         apps[summary.app] = state
         appOrder.append(summary.app)
     }
@@ -219,8 +220,9 @@ public final class DemoWorker: HTTPTransport {
             }
             let note = (body["note"] as? String).map { String($0.prefix(500)) }
             state.bans.removeAll { $0.hash == hash }
-            state.propagatedBy[hash] = nil
-            state.bans.insert(Ban(hash: hash, kind: kind, reason: .manual, note: note, createdAt: now()), at: 0)
+            // Like the Worker: only an install says which device it is.
+            state.bans.insert(Ban(hash: hash, kind: kind, reason: .manual, note: note, createdAt: now(),
+                                  ref: kind == .install ? SupportCode.ref(installHash: hash) : nil), at: 0)
             state.log.insert(LogEntry(action: .ban, kind: kind, hash: hash, ref: nil, note: note,
                                       deviceID: nil, actor: "device:\(Self.deviceID)", createdAt: now()), at: 0)
             // Like the Worker: the last decision wins, so banning an install cancels its
@@ -245,16 +247,13 @@ public final class DemoWorker: HTTPTransport {
                 out.hash = hash
                 out.removed = state.bans.contains { $0.hash == hash }
                 state.bans.removeAll { $0.hash == hash }
-                state.propagatedBy[hash] = nil
             }
             if let ref {
                 out.ref = ref
                 out.unban_scheduled = true
                 state.pendingUnbans[ref] = now()
                 // Like the Worker: the automatic bans that device propagated go at once.
-                let theirs = Set(state.propagatedBy.filter { $0.value == ref }.keys)
-                state.bans.removeAll { $0.reason == .propagated && theirs.contains($0.hash) }
-                for hash in theirs { state.propagatedBy[hash] = nil }
+                state.bans.removeAll { $0.reason == .propagated && $0.ref == ref }
             }
             state.log.insert(LogEntry(action: .unban, kind: kindName.flatMap(IdentifierKind.init(rawValue:)), hash: hash,
                                       ref: ref, note: nil, deviceID: nil, actor: "device:\(Self.deviceID)", createdAt: now()), at: 0)

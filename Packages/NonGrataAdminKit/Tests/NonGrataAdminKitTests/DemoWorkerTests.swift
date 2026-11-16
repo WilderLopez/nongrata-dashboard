@@ -21,6 +21,37 @@ struct DemoWorkerTests {
         #expect(manualIdfv.items.allSatisfy { $0.kind == .idfv && $0.reason == .manual })
     }
 
+    @Test("Bans say which device they belong to, like the Worker: an install and what its device propagated")
+    func bansCarryTheirDevice() async throws {
+        let c = client
+        let all = try await Paginator<Ban>.collect { try await c.bans(app: "myapp", limit: 100, cursor: $0) }
+        #expect(all.filter { $0.kind == .install }.allSatisfy { $0.ref == SupportCode.ref(installHash: $0.hash) })
+        #expect(all.filter { $0.reason == .propagated }.allSatisfy { $0.ref != nil })
+        #expect(all.filter { $0.reason == .manual && $0.kind != .install }.allSatisfy { $0.ref == nil })
+        let groups = all.groupedByDevice()
+        #expect(groups.count < all.count)
+        let blocked = try #require(groups.first { $0.ref == demo.sampleRef() })
+        #expect(blocked.kinds == [.idfv, .install, .icloud])
+
+        let banned = try await c.ban(BanRequest(app: "myapp", kind: .install, identifier: .value("3F2504E0-4F89-11D3-9A0C-0305E82C3301")))
+        let user = try await c.ban(BanRequest(app: "myapp", kind: .user, identifier: .value("u-42")))
+        let newest = try await c.bans(app: "myapp", limit: 2).items
+        #expect(newest.map(\.hash) == [user.hash, banned.hash])
+        #expect(newest.map(\.ref) == [nil, SupportCode.ref(installHash: banned.hash)])
+    }
+
+    @Test("Unbanning a device's row empties it at once")
+    func unbanGroup() async throws {
+        let c = client
+        let ref = try #require(demo.sampleRef())
+        let before = try await Paginator<Ban>.collect { try await c.bans(app: "myapp", limit: 100, cursor: $0) }.groupedByDevice()
+        let group = try #require(before.first { $0.ref == ref })
+        let answer = try await c.unban(group.unbanRequest(app: "myapp"))
+        #expect(answer.removed == true && answer.unbanScheduled == true)
+        let after = try await Paginator<Ban>.collect { try await c.bans(app: "myapp", limit: 100, cursor: $0) }.groupedByDevice()
+        #expect(after.count == before.count - 1 && !after.contains { $0.ref == ref })
+    }
+
     @Test("Ban, look up and unban round trip")
     func banLookupUnban() async throws {
         let c = client
