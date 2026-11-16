@@ -8,8 +8,8 @@ import Testing
 struct IdentifierEntryTests {
     private let hash = "aa11deb2" + String(repeating: "0f", count: 28)
 
-    private func entry(_ kind: IdentifierKind, _ text: String, byHash: Bool = false) -> IdentifierEntry {
-        IdentifierEntry(kind: kind, text: text, byHash: byHash)
+    private func entry(_ kind: IdentifierKind, _ text: String) -> IdentifierEntry {
+        IdentifierEntry(kind: kind, text: text)
     }
 
     @Test("A value is sent as a value, trimmed")
@@ -26,7 +26,6 @@ struct IdentifierEntryTests {
     func pastedHash(kind: IdentifierKind) {
         #expect(entry(kind, hash) == .hash(hash))
         #expect(entry(kind, " \(hash.uppercased()) ").input == .hash(hash))
-        #expect(entry(kind, hash, byHash: true).input == .hash(hash))
     }
 
     @Test("A user ID with the shape of a hash is asked about, never guessed")
@@ -35,7 +34,6 @@ struct IdentifierEntryTests {
         #expect(entry(.user, typed) == .hashOrUserID(hash: hash, value: typed))
         #expect(entry(.user, typed).input == nil)
         #expect(entry(.user, typed).needsChoice)
-        #expect(entry(.user, typed, byHash: true) == .hash(hash))
         #expect(!entry(.icloud, hash).needsChoice)
     }
 
@@ -46,9 +44,10 @@ struct IdentifierEntryTests {
         #expect(entry(.user, "86E23EFE") == .value("86E23EFE"))
     }
 
-    @Test("With the switch on, only a hash goes out")
-    func switchOn() {
-        #expect(entry(.install, "86E23EFE", byHash: true) == .notAHash)
-        #expect(entry(.user, "user-42", byHash: true).input == nil)
+    @Test("Text that is nearly a hash is a value: only 64 hex characters are a hash")
+    func nearlyAHash() {
+        let short = String(hash.dropLast())
+        #expect(entry(.install, short) == .value(short))
+        #expect(entry(.user, short + "g") == .value(short + "g"))
     }
 }

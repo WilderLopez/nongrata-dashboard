@@ -29,6 +29,13 @@ struct RootView: View {
             }
         }
         .environment(\.usesSidebar, usesSidebar && model.currentSession?.isReady == true)
+        // An iPad window that gets or loses the room for a sidebar keeps its place. Without an
+        // animation: nothing is pushed, the same screen is drawn in the other layout.
+        .onChange(of: usesSidebar, initial: true) {
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { model.adaptNavigation(wide: usesSidebar) }
+        }
         .sheet(isPresented: $model.isAddingWorker, onDismiss: { model.incomingLink = nil }) {
             #if DEBUG
             PairingView(initialLink: model.incomingLink, demoPending: model.demoPairing)
@@ -38,7 +45,7 @@ struct RootView: View {
                 .environment(model)
             #endif
         }
-        .alert("NonGrata", isPresented: Binding(get: { model.notice != nil }, set: { if !$0 { model.notice = nil } })) {
+        .alert("Not Paired", isPresented: Binding(get: { model.notice != nil }, set: { if !$0 { model.notice = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(model.notice ?? "")
@@ -72,7 +79,9 @@ private struct SplitLayout: View {
                     .navigationDestination(for: Destination.self) { DestinationView(destination: $0) }
             }
         }
-        .onAppear { model.trimPathForSidebar() }
+        // A path made for the stack (the launch arguments, Settings pushed on a Worker that was
+        // not usable yet) starts with the section.
+        .onAppear { model.adoptPushedSection() }
     }
 }
 
@@ -80,16 +89,35 @@ private struct SidebarView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        // iOS wants an optional selection; a tap outside the rows must not clear it.
-        let selection = Binding<Pane?>(get: { model.section }, set: { if let pane = $0 { model.section = pane } })
+        // iOS wants an optional selection; a tap outside the rows must not clear it. Choosing a
+        // section drops what was pushed on the one before.
+        let selection = Binding<Pane?>(get: { model.section }, set: { if let pane = $0 { model.show(pane) } })
+        let title = model.currentSession?.title ?? "NonGrata"
         List(selection: selection) {
-            Label("Home", systemImage: "house").tag(Pane.home)
-            Label("Banned", systemImage: "nosign").tag(Pane.bans)
-            Label("Activity", systemImage: "clock.arrow.circlepath").tag(Pane.activity)
-            Label("Settings", systemImage: "gearshape").tag(Pane.settings)
+            if let session = model.currentSession, session.hasSeveralApps {
+                // In sight, not only under the title: it says which app Banned and Activity are of.
+                AppPicker(session: session)
+            }
+            #if os(macOS)
+            // A Mac sidebar draws no navigation title: the Worker's name heads the sections.
+            Section {
+                sections
+            } header: {
+                Text(verbatim: title)
+            }
+            #else
+            sections
+            #endif
         }
-        .navigationTitle(model.currentSession?.title ?? "NonGrata")
-        .onChange(of: model.section) { model.path = [] }
+        .navigationTitle(title)
+    }
+
+    @ViewBuilder
+    private var sections: some View {
+        Label("Home", systemImage: "house").tag(Pane.home)
+        Label("Banned", systemImage: "nosign").tag(Pane.bans)
+        Label("Activity", systemImage: "clock.arrow.circlepath").tag(Pane.activity)
+        Label("Settings", systemImage: "gearshape").tag(Pane.settings)
     }
 }
 
@@ -177,9 +205,11 @@ struct WelcomeView: View {
         ContentUnavailableView {
             Label("NonGrata", systemImage: "shield.lefthalf.filled")
         } description: {
-            Text("Find a blocked user by their support code, then unban them. Or ban someone.")
+            Text("Find a banned device by its support code and unban it. Or ban one.")
+            Text("To connect, you need a NonGrata Worker and a pairing code from whoever runs it.")
+                .font(.footnote)
         } actions: {
-            Button("Connect Your Worker", systemImage: "qrcode.viewfinder") { model.isAddingWorker = true }
+            Button("Connect Your Worker", systemImage: SettingsView.connectSymbol) { model.isAddingWorker = true }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
             Button("Explore Sample Data") { model.startDemo() }

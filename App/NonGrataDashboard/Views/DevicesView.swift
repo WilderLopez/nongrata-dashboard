@@ -16,6 +16,11 @@ struct DevicesView: View {
     @State private var isLoading = false
     @State private var revoking: AdminDevice?
 
+    private struct ReloadKey: Hashable {
+        var reloads: Int
+        var change: Int
+    }
+
     private var active: [AdminDevice] { devices.filter { !$0.isRevoked } }
     private var revoked: [AdminDevice] { devices.filter(\.isRevoked) }
 
@@ -26,21 +31,33 @@ struct DevicesView: View {
             }
             Section {
                 ForEach(active) { device in
-                    DeviceRow(device: device, isThisDevice: device.deviceID == session.ownDeviceID)
-                        .swipeActions {
-                            Button("Revoke", role: .destructive) { revoking = device }
+                    // Revoking is in sight, for a lost phone; the swipe and the context menu stay.
+                    HStack {
+                        DeviceRow(device: device, isThisDevice: device.deviceID == session.ownDeviceID)
+                        Menu {
+                            revokeButton(device)
+                        } label: {
+                            Image(systemName: "ellipsis.circle")
+                                .imageScale(.large)
                         }
-                        .contextMenu {
-                            Button("Revoke…", systemImage: "iphone.slash", role: .destructive) { revoking = device }
-                        }
+                        .menuStyle(.button)
+                        .buttonStyle(.borderless)
+                        .menuIndicator(.hidden)
+                        .fixedSize()
+                        .accessibilityLabel("More")
+                    }
+                    .swipeActions {
+                        Button("Revoke", role: .destructive) { revoking = device }
+                    }
+                    .contextMenu { revokeButton(device) }
                 }
             } header: {
-                Text("Can administer this Worker")
+                Text("Have access to this Worker")
             } footer: {
-                Text("To add one, run pnpm ng pair on your computer and scan its code.")
+                Text("To add one, run pnpm ng pair on your computer and open its code or link on the new device. To remove one, revoke it.").listFooter()
             }
             if !revoked.isEmpty {
-                Section("Revoked") {
+                Section(String(localized: "Revoked (section)", defaultValue: "Revoked", comment: "Header of the list of revoked devices")) {
                     ForEach(revoked) { device in
                         DeviceRow(device: device, isThisDevice: device.deviceID == session.ownDeviceID)
                     }
@@ -61,12 +78,17 @@ struct DevicesView: View {
             if isLoading && devices.isEmpty { ProgressView() }
         }
         .navigationTitle("Paired Devices")
-        .task(id: reloads) {
+        #if os(iOS)
+        // Large, the Spanish title does not fit a narrow iPhone.
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        // The Refresh command bumps the session's count, like a ban or an unban does.
+        .task(id: ReloadKey(reloads: reloads, change: session.changeCount)) {
             await load()
             let client = session.client
-            await events.load(reloads) { try await client.deviceEvents(cursor: $0) }
+            await events.load(ReloadKey(reloads: reloads, change: session.changeCount)) { try await client.deviceEvents(cursor: $0) }
         }
-        .refreshable { reloads += 1 }
+        .refreshes { reloads += 1 }
         .confirmationDialog(
             "Revoke \(revoking?.name ?? "")?",
             isPresented: Binding(get: { revoking != nil }, set: { if !$0 { revoking = nil } }),
@@ -81,6 +103,10 @@ struct DevicesView: View {
                 Text("That device loses access at once. To use it again, pair it again.")
             }
         }
+    }
+
+    private func revokeButton(_ device: AdminDevice) -> some View {
+        Button("Revoke…", systemImage: "iphone.slash", role: .destructive) { revoking = device }
     }
 
     private func load() async {
@@ -131,31 +157,48 @@ private struct DeviceRow: View {
                 .frame(width: 24)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
-                HStack {
-                    Text(device.name)
-                        .fontWeight(.medium)
-                        .foregroundStyle(device.isRevoked ? .secondary : .primary)
-                    if isThisDevice { Badge(text: "This device", color: .blue) }
+                // The badge goes under the name when both do not fit: next to it, it would
+                // squeeze the name into a column.
+                ViewThatFits(in: .horizontal) {
+                    HStack { name; thisDeviceBadge }
+                    VStack(alignment: .leading, spacing: 3) { name; thisDeviceBadge }
                 }
-                HStack(spacing: 4) {
-                    Text(device.role.title)
-                    if let revokedAt = device.revokedAt {
-                        Text(verbatim: "·")
-                        Text("Revoked")
-                        Text(revokedAt, format: .relative(presentation: .named))
-                    } else if device.status == .pending {
-                        Badge(text: "Waiting for approval", color: .orange)
-                    } else if let lastUsed = device.lastUsedAt {
-                        Text(verbatim: "·")
-                        Text("Last used")
-                        Text(lastUsed, format: .relative(presentation: .named))
-                    }
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                status
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private var name: some View {
+        Text(device.name)
+            .fontWeight(.medium)
+            .foregroundStyle(device.isRevoked ? .secondary : .primary)
+    }
+
+    @ViewBuilder
+    private var thisDeviceBadge: some View {
+        if isThisDevice { Badge(text: "This device", color: .blue) }
+    }
+
+    /// The role and the latest use or the revocation, as one text so it wraps like a sentence.
+    @ViewBuilder
+    private var status: some View {
+        let role = Text(device.role.title)
+        if let revokedAt = device.revokedAt {
+            Text("\(role) · Revoked \(Text(revokedAt, format: .relative(presentation: .named)))")
+        } else if device.status == .pending {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 4) { role; Badge(text: "Waiting for approval", color: .orange) }
+                VStack(alignment: .leading, spacing: 3) { role; Badge(text: "Waiting for approval", color: .orange) }
+            }
+        } else if let lastUsed = device.lastUsedAt {
+            Text("\(role) · Last used \(Text(lastUsed, format: .relative(presentation: .named)))")
+        } else {
+            role
+        }
     }
 }
 
@@ -165,24 +208,25 @@ private struct DeviceEventRow: View {
     let actor: String?
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+        DatedRow(date: entry.createdAt) {
             Image(systemName: entry.action == .revoke ? "iphone.slash" : "link.badge.plus")
                 .foregroundStyle(entry.action == .revoke ? .red : .green)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 4) {
-                    Text(entry.action == .revoke ? "Revoked" : "Paired").fontWeight(.medium)
-                    if let subject = deviceName ?? (entry.action == .pair ? entry.note : nil) {
-                        Text(verbatim: subject).foregroundStyle(.secondary)
-                    }
-                }
-                if let actor {
-                    Text(actor).font(.caption).foregroundStyle(.tertiary)
-                }
+        } content: {
+            title
+            if let actor {
+                Text(actor).font(.caption).foregroundStyle(.secondary)
             }
-            Spacer()
-            WhenText(date: entry.createdAt)
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// "Revoked Old iPhone", as one text so it reads as a sentence and wraps like one.
+    private var title: Text {
+        guard let subject = deviceName ?? (entry.action == .pair ? entry.note : nil) else {
+            return Text(entry.action == .revoke ? "Device revoked" : "Device paired").fontWeight(.medium)
+        }
+        let name = Text(verbatim: subject).foregroundStyle(.secondary).fontWeight(.regular)
+        return (entry.action == .revoke ? Text("Revoked \(name)") : Text("Paired \(name)")).fontWeight(.medium)
     }
 }

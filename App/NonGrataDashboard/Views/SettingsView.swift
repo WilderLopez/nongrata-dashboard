@@ -50,8 +50,18 @@ struct SettingsView: View {
             } header: {
                 Text("This device")
             } footer: {
-                if session.role != nil {
-                    Text("Every ban, unban or revoke is confirmed with Face ID or Touch ID.")
+                switch session.role {
+                case .admin? where !session.isDemo:
+                    #if os(macOS)
+                    Text("Banning, unbanning and revoking a device ask for Touch ID or your password.")
+                    #else
+                    Text("Banning, unbanning and revoking a device ask for Face ID or Touch ID.")
+                    #endif
+                case .read?:
+                    Text(DeviceRole.read.explanation)
+                default:
+                    // An admin token, or the sample data: nothing is asked.
+                    EmptyView()
                 }
             }
 
@@ -67,7 +77,7 @@ struct SettingsView: View {
                     }
                     .buttonStyle(.plain)
                 }
-                Button("Add a Worker…", systemImage: "qrcode.viewfinder") { model.isAddingWorker = true }
+                Button("Connect a Worker…", systemImage: Self.connectSymbol) { model.isAddingWorker = true }
                 if !model.isDemoActive {
                     Button("Explore Sample Data", systemImage: "tray.full") { model.startDemo() }
                 }
@@ -75,7 +85,7 @@ struct SettingsView: View {
 
             Section {
                 if session.isDemo {
-                    Button("End Sample Data", role: .destructive) { model.endDemo() }
+                    Button("Exit Sample Data", role: .destructive) { model.endDemo() }
                 } else if worker != nil {
                     Button("Remove This Worker…", role: .destructive) { isConfirmingRemove = true }
                 }
@@ -112,6 +122,15 @@ struct SettingsView: View {
         }
     }
 
+    /// A Mac has no camera to scan the code with.
+    static var connectSymbol: String {
+        #if os(macOS)
+        "plus"
+        #else
+        "qrcode.viewfinder"
+        #endif
+    }
+
     private static var version: String {
         let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
@@ -128,20 +147,30 @@ struct SettingsView: View {
     }
 }
 
-/// An app's mode in a word or two, and a missing DeviceCheck key.
+/// An app's mode in a word or two, and a missing DeviceCheck key. What needs attention gets
+/// an orange icon, not orange text: the words stay readable.
 private struct AppModeText: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let app: AppEntry
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 2) {
+        // At the accessibility sizes the row puts its value under the name, aligned leading.
+        VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
             switch app.enforce {
-            case true?: Text("Blocking")
-            case false?: Text("Observation").foregroundStyle(.orange)
+            case true?: Text("Blocking on")
+            case false?: flagged(Text("Blocking off"), systemImage: "eye.fill")
             case nil: Text("Unknown")
             }
             if app.devicecheck == false {
-                Text("No DeviceCheck").font(.caption).foregroundStyle(.orange)
+                flagged(Text("DeviceCheck not set up"), systemImage: "exclamationmark.triangle.fill").font(.caption)
             }
+        }
+    }
+
+    private func flagged(_ text: Text, systemImage: String) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: systemImage).foregroundStyle(.orange).accessibilityHidden(true)
+            text
         }
     }
 }

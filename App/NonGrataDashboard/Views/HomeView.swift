@@ -8,6 +8,7 @@ import SwiftUI
 struct HomeView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.usesSidebar) private var usesSidebar
+    @Environment(\.dynamicTypeSize) private var typeSize
     let session: WorkerSession
 
     @State private var query = ""
@@ -20,6 +21,7 @@ struct HomeView: View {
     @State private var banCount: BanCount?
     @State private var error: String?
     @State private var isLoading = false
+    @State private var isBanning = false
 
     private enum BanCount: Equatable {
         case exact(Int), atLeast(Int)
@@ -31,8 +33,9 @@ struct HomeView: View {
     }
 
     var body: some View {
-        List {
+        Form {
             if session.isDemo { sampleDataBanner }
+            if !usesSidebar { whereSection }
             findSection
             switch session.appsState {
             case .failed(let message):
@@ -49,6 +52,12 @@ struct HomeView: View {
                 }
             }
         }
+        .formStyle(.grouped)
+        #if os(macOS)
+        // Home is for typing a support code: on the Mac, keys typed at once land in the field.
+        // Not on a touch screen, where it would raise the keyboard over the list.
+        .defaultFocus($isQueryFocused, true)
+        #endif
         .navigationTitle(session.currentApp?.name ?? String(localized: "NonGrata"))
         .appSwitcher(session)
         .toolbar {
@@ -61,8 +70,9 @@ struct HomeView: View {
             }
         }
         .hidesKeyboard { isQueryFocused = false }
+        .sheet(isPresented: $isBanning) { BanSheet(session: session) }
         .task(id: LoadKey(app: session.currentApp?.name, change: session.changeCount)) { await load() }
-        .refreshable {
+        .refreshes {
             await session.loadApps(force: true)
             await load()
         }
@@ -76,48 +86,66 @@ struct HomeView: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             Spacer()
-            Button("End") { model.endDemo() }
+            Button("Exit") { model.endDemo() }
                 .buttonStyle(.bordered)
-                .controlSize(.small)
+                .accessibilityLabel("Exit Sample Data")
+        }
+    }
+
+    /// Without a sidebar, which app and which Worker the screens are of: the menu under the large
+    /// title does not show that it is one, and the title names only the app.
+    @ViewBuilder
+    private var whereSection: some View {
+        let showsWorker = model.workerRefs.count > 1
+        if session.hasSeveralApps || showsWorker {
+            Section {
+                if session.hasSeveralApps {
+                    AppPicker(session: session)
+                }
+                if showsWorker {
+                    LabeledContent("Worker") {
+                        Text(verbatim: session.title)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                }
+            }
         }
     }
 
     private var findSection: some View {
         Section {
             HStack {
-                TextField("Support code or install ID", text: $query)
-                    .font(.system(.body, design: .monospaced))
-                    .focused($isQueryFocused)
-                    .autocorrectionDisabled()
-                    #if os(iOS)
-                    .textInputAutocapitalization(.characters)
-                    .keyboardType(.asciiCapable)
-                    .submitLabel(.search)
-                    #endif
-                    .onSubmit { Task { await find() } }
-                    .onChange(of: query) { findError = nil }
+                // At the accessibility sizes the long prompt shrinks to fit: say it shorter.
+                TextField(text: $query, prompt: typeSize.isAccessibilitySize ? Text("Code or ID") : Text("Support code or install ID")) {
+                    Text("Support code or install ID")
+                }
+                // A Mac form would show the label beside the prompt; VoiceOver still reads it.
+                .labelsHidden()
+                .font(.system(.body, design: .monospaced))
+                .focused($isQueryFocused)
+                .autocorrectionDisabled()
+                #if os(iOS)
+                .textInputAutocapitalization(.characters)
+                .keyboardType(.asciiCapable)
+                .submitLabel(.search)
+                #endif
+                .onSubmit { Task { await find() } }
+                .onChange(of: query) { findError = nil }
                 if isFinding {
                     ProgressView()
                 } else {
-                    Button {
-                        Task { await find() }
-                    } label: {
-                        Image(systemName: "arrow.right.circle.fill").font(.title2)
-                    }
-                    .buttonStyle(.borderless)
-                    .disabled(trimmedQuery.isEmpty || session.currentApp == nil)
-                    .accessibilityLabel("Find")
+                    GoButton(label: "Find") { Task { await find() } }
+                        .disabled(trimmedQuery.isEmpty || session.currentApp == nil)
                 }
             }
             if let findError {
-                Label(findError, systemImage: "exclamationmark.triangle.fill")
-                    .font(.callout)
-                    .foregroundStyle(.red)
+                ErrorBanner(message: findError)
             }
         } header: {
             Text("Find a device")
         } footer: {
-            Text("The 8-character code on the user’s suspended screen, or their install ID.")
+            Text("The 8-character code a banned user sees in your app, or their install ID.")
         }
     }
 
@@ -136,6 +164,9 @@ struct HomeView: View {
                 ForEach(recent) { device in
                     if let ref = device.latest.ref {
                         NavigationLink(value: Destination.device(ref: ref)) { BlockedDeviceRow(device: device) }
+                            .contextMenu {
+                                Button("Copy Support Code", systemImage: "doc.on.doc") { Clipboard.copy(ref) }
+                            }
                     } else {
                         BlockedDeviceRow(device: device)
                     }
@@ -163,6 +194,11 @@ struct HomeView: View {
             NavigationLink(value: Destination.identifier) {
                 Label("Look Up an Identifier", systemImage: "magnifyingglass")
             }
+            if session.canModify {
+                // Banning starts from an identifier, not from a device on screen: without this
+                // row its only door is the "+" of the Banned list.
+                Button("Ban Someone…", systemImage: "person.crop.circle.badge.xmark") { isBanning = true }
+            }
         }
     }
 
@@ -183,8 +219,16 @@ struct HomeView: View {
         let value = trimmedQuery
         guard !value.isEmpty, let app = session.currentApp?.name, !isFinding else { return }
         isQueryFocused = false
-        if let ref = SupportCode.normalize(value) {
-            open(.device(ref: ref))
+        // A code read out over the phone comes with spaces or a dash, or a character more or
+        // less. Hashed as an install ID it would open another device, under another code. An
+        // install ID is a UUID: 32 hex characters at least.
+        let compact = value.filter { !$0.isWhitespace && $0 != "-" }
+        if compact.count < 32, compact.allSatisfy(\.isHexDigit) {
+            if let ref = SupportCode.normalize(compact) {
+                open(.device(ref: ref))
+            } else {
+                findError = String(localized: "A support code has 8 characters (digits and A to F). This one has \(compact.count).")
+            }
             return
         }
         if value.count == 8 {
@@ -240,8 +284,8 @@ struct HomeView: View {
     }
 }
 
-/// Whether the app blocks, in one line. Observation mode and a missing DeviceCheck key are the
-/// cases worth a word.
+/// Whether the app blocks, in one line. Blocking turned off (with how to turn it on) and a
+/// missing DeviceCheck key are the cases worth a word.
 private struct ModeRow: View {
     let app: AppEntry
 
@@ -250,11 +294,18 @@ private struct ModeRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 switch app.enforce {
                 case true?: Text("Blocking is on")
-                case false?: Text("Observation mode: blocks are only recorded")
+                case false?:
+                    Text("Blocking is off")
+                    // The Worker's variable, as the Worker reads it (`/apps` lowercases the suffix).
+                    let variable = Text(verbatim: "ENFORCE_\(app.name.uppercased())")
+                        .font(.system(.caption, design: .monospaced))
+                    Text("Banned devices still get in and are only recorded. To block, set \(variable) to true in the Worker and deploy it again.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 case nil: Text("Mode unknown")
                 }
                 if app.devicecheck == false {
-                    Text("Without DeviceCheck a ban does not survive erasing the device.")
+                    Text("Apple’s DeviceCheck is not set up: erasing the device removes its ban.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -276,15 +327,8 @@ private struct AppSwitcher: ViewModifier {
     func body(content: Content) -> some View {
         if session.hasSeveralApps {
             content.toolbarTitleMenu {
-                Picker("App", selection: Binding(
-                    get: { session.currentApp?.name },
-                    set: { session.selectedApp = $0 }
-                )) {
-                    ForEach(session.apps) { app in
-                        Text(verbatim: app.name).tag(Optional(app.name))
-                    }
-                }
-                .pickerStyle(.inline)
+                AppPicker(session: session)
+                    .pickerStyle(.inline)
             }
         } else {
             content

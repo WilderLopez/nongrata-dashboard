@@ -31,12 +31,23 @@ struct AppEnvironment {
         )
     }
 
+    /// Why Face ID or Touch ID is asked for. iOS shows the sentence as it is, under the app's
+    /// name. macOS writes its own around it, "NonGrata is trying to <reason>." ("La app NonGrata
+    /// está intentando <reason>." in Spanish), so there the reason is only how that sentence ends.
     static var prompts: AuthenticationPrompts {
-        AuthenticationPrompts(
-            read: String(localized: "Unlock NonGrata Dashboard to read your Workers."),
+        #if os(macOS)
+        return AuthenticationPrompts(
+            read: String(localized: "read your Workers"),
+            mutation: String(localized: "change your ban list"),
+            pairing: String(localized: "pair this device with the Worker")
+        )
+        #else
+        return AuthenticationPrompts(
+            read: String(localized: "Unlock NonGrata to read your Workers."),
             mutation: String(localized: "Confirm this change to your ban list."),
             pairing: String(localized: "Confirm pairing this device with the Worker.")
         )
+        #endif
     }
 
     private static func makeKeyStore(service: String) -> any SigningKeyStore {

@@ -8,7 +8,6 @@ struct IdentifierView: View {
     let session: WorkerSession
 
     @State private var kind: IdentifierKind = .install
-    @State private var byHash = false
     @State private var text = ""
     @State private var result: HashLookup?
     @State private var error: String?
@@ -24,9 +23,9 @@ struct IdentifierView: View {
 
     private var app: String? { session.currentApp?.name }
 
-    /// A pasted hash is looked up as a hash whatever the switch says: as a value the Worker
-    /// would hash it again and answer that it is not banned.
-    private var entry: IdentifierEntry { IdentifierEntry(kind: kind, text: text, byHash: byHash) }
+    /// A pasted hash is looked up as a hash: as a value the Worker would hash it again and
+    /// answer that it is not banned.
+    private var entry: IdentifierEntry { IdentifierEntry(kind: kind, text: text) }
 
     var body: some View {
         Form {
@@ -35,7 +34,10 @@ struct IdentifierView: View {
                     ForEach(IdentifierKind.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
                 }
                 HStack {
-                    TextField(byHash ? "Hash" : "Value", text: $text)
+                    // A prompt, not a label: on the Mac a label is drawn beside an empty field.
+                    TextField(kind.placeholder, text: $text, prompt: Text(kind.placeholder))
+                        .labelsHidden()
+                        .multilineTextAlignment(.leading)
                         .font(.system(.body, design: .monospaced))
                         .focused($isFocused)
                         .autocorrectionDisabled()
@@ -47,19 +49,12 @@ struct IdentifierView: View {
                     if isLoading {
                         ProgressView()
                     } else {
-                        Button {
-                            submit()
-                        } label: {
-                            Image(systemName: "arrow.right.circle.fill").font(.title2)
-                        }
-                        .buttonStyle(.borderless)
-                        .disabled(entry.input == nil && !entry.needsChoice)
-                        .accessibilityLabel("Look Up")
+                        GoButton(label: "Look Up") { submit() }
+                            .disabled(entry.input == nil && !entry.needsChoice)
                     }
                 }
-                Toggle("I have the hash, not the value", isOn: $byHash)
             } footer: {
-                IdentifierFooter(kind: kind, text: text, byHash: byHash)
+                IdentifierFooter(kind: kind, text: text)
             }
             if let error {
                 Section { ErrorBanner(message: error) }
@@ -67,20 +62,14 @@ struct IdentifierView: View {
             if let result { resultSection(result) }
         }
         .formStyle(.grouped)
-        .navigationTitle("Identifier")
+        .navigationTitle("Look Up an Identifier")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .hidesKeyboard { isFocused = false }
         .onChange(of: kind) { clear() }
-        // Answering "It Is a Hash" turns the switch on for the look-up it starts: that result stays.
-        .onChange(of: byHash) { if entry.input == nil || entry.input != lookedUp { clear() } }
-        .onChange(of: text) {
-            clear()
-            if !byHash, case .hash = entry { byHash = true }
-        }
+        .onChange(of: text) { clear() }
         .asksHashOrUserID($hashOrUserID) { chosen in
-            if case .hash = chosen { byHash = true }
             Task { await lookUp(as: chosen) }
         }
         .sheet(item: $banTarget, onDismiss: refresh) { BanSheet(session: session, target: $0) }
@@ -97,10 +86,12 @@ struct IdentifierView: View {
     private func resultSection(_ result: HashLookup) -> some View {
         Section {
             if let outcome {
-                Label(outcome, systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                StatusLabel(title: Text(outcome), systemImage: "checkmark.circle.fill", color: .green)
             } else if let ban = result.banned {
-                Label("Banned \(Text(ban.createdAt, format: .relative(presentation: .named)))", systemImage: "nosign")
-                    .foregroundStyle(.red)
+                let when = ban.createdAt.formatted(.relative(presentation: .named))
+                StatusLabel(title: Text(String(localized: "Banned (when) %@", defaultValue: "Banned \(when)",
+                                               comment: "Status of a looked-up identifier, then a relative date: Banned yesterday")),
+                            systemImage: "nosign", color: .red)
                 LabeledContent("Origin") { Text(ban.reason.title) }
                 if let note = ban.note, !note.isEmpty {
                     LabeledContent("Note", value: note)
@@ -111,8 +102,7 @@ struct IdentifierView: View {
                     }
                 }
             } else {
-                Label("Not banned", systemImage: "checkmark.circle")
-                    .foregroundStyle(.green)
+                StatusLabel(title: Text("Not banned"), systemImage: "checkmark.circle", color: .green)
                 if session.canModify {
                     Button("Ban…", systemImage: "nosign", role: .destructive) {
                         banTarget = BanTarget(kind: kind, identifier: .hash(result.hash))
@@ -130,6 +120,9 @@ struct IdentifierView: View {
                         Button("Copy Hash", systemImage: "doc.on.doc") { Clipboard.copy(result.hash) }
                     }
             }
+        } footer: {
+            // Where Ban or Unban would be.
+            if !session.canModify, outcome == nil { ReadOnlyNote() }
         }
     }
 

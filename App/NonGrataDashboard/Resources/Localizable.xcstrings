@@ -11,12 +11,32 @@
         }
       }
     },
-    "%lld checks": {
+    "%@ · Last used %@": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld comprobaciones"
+            "value": "%1$@ · Último uso %2$@"
+          }
+        }
+      }
+    },
+    "%@ · Revoked %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · Revocado %2$@"
+          }
+        }
+      }
+    },
+    "A check is each time the app asks whether a device may come in: when it opens, comes back, signs in or signs up.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una comprobación es cada vez que la app pregunta si un dispositivo puede entrar: al abrirse, al volver, al iniciar sesión o al registrarse."
           }
         }
       }
@@ -31,22 +51,32 @@
         }
       }
     },
-    "A hash is used as it is. A user ID is hashed first.": {
+    "A key that never leaves this device is created. You will confirm with Face ID, Touch ID or your passcode.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un hash se usa tal cual. Un ID de usuario se convierte en hash primero."
+            "value": "Se crea una clave que nunca sale de este dispositivo. Lo confirmarás con Face ID, Touch ID o tu código."
           }
         }
       }
     },
-    "A new key is created in this device’s Secure Enclave. You will confirm with Face ID, Touch ID or your passcode.": {
+    "A key that never leaves this device is created. You will confirm with Touch ID or your password.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Se crea una clave nueva en el Secure Enclave de este dispositivo. Lo confirmarás con Face ID, Touch ID o tu código."
+            "value": "Se crea una clave que nunca sale de este dispositivo. Lo confirmarás con Touch ID o tu contraseña."
+          }
+        }
+      }
+    },
+    "A support code has 8 characters (digits and A to F). This one has %lld.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un código de soporte tiene 8 caracteres (dígitos y letras de la A a la F). Este tiene %lld."
           }
         }
       }
@@ -91,16 +121,6 @@
         }
       }
     },
-    "Add a Worker…": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Añadir un Worker…"
-          }
-        }
-      }
-    },
     "Added by an administrator.": {
       "localizations": {
         "es": {
@@ -141,6 +161,26 @@
         }
       }
     },
+    "Admin Token": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Token de administración"
+          }
+        }
+      }
+    },
+    "Admin token": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Token de administración"
+          }
+        }
+      }
+    },
     "Admin token (debug builds only)": {
       "localizations": {
         "es": {
@@ -166,7 +206,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Todas"
+            "value": "Comprobaciones"
           }
         }
       }
@@ -231,6 +271,16 @@
         }
       }
     },
+    "Apple’s DeviceCheck is not set up: erasing the device removes its ban.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DeviceCheck de Apple no está configurado: si se borra el dispositivo, su baneo se pierde."
+          }
+        }
+      }
+    },
     "Apple’s identifier for vendor: the same for all your apps on that device.": {
       "localizations": {
         "es": {
@@ -241,12 +291,12 @@
         }
       }
     },
-    "Approve it there only if both codes match. If they differ, answer no: someone else may have claimed your pairing.": {
+    "Approve it there only if both codes match. If they differ, answer no: someone else may have used your pairing link.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apruébalo allí solo si los dos códigos coinciden. Si son distintos, responde que no: puede que otra persona haya reclamado tu emparejamiento."
+            "value": "Apruébalo allí solo si los dos códigos coinciden. Si son distintos, responde que no: puede que otra persona haya usado tu enlace de emparejamiento."
           }
         }
       }
@@ -257,16 +307,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Apps"
-          }
-        }
-      }
-    },
-    "Authentication was cancelled or failed.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La autenticación se canceló o falló."
           }
         }
       }
@@ -303,6 +343,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Baneo"
+          }
+        }
+      }
+    },
+    "Ban Someone…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Banear a alguien…"
           }
         }
       }
@@ -352,7 +402,65 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Baneó %@"
+            "value": "Baneo · %@"
+          }
+        }
+      }
+    },
+    "Banned (change)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Banned"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baneo"
+          }
+        }
+      }
+    },
+    "Banned (device status)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Banned"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baneado"
+          }
+        }
+      }
+    },
+    "Banned (when) %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Banned %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baneado %@"
+          }
+        }
+      }
+    },
+    "Banned devices still get in and are only recorded. To block, set %@ to true in the Worker and deploy it again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los dispositivos baneados siguen entrando y solo se registran. Para bloquear, define %@ como true en el Worker y despliégalo de nuevo."
           }
         }
       }
@@ -363,6 +471,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Baneados · %@"
+          }
+        }
+      }
+    },
+    "Banned. Blocking is off, so it still gets in.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baneado. El bloqueo está desactivado, así que sigue entrando."
+          }
+        }
+      }
+    },
+    "Banned. It is blocked the next time it opens the app.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baneado. Queda bloqueado la próxima vez que abra la app."
+          }
+        }
+      }
+    },
+    "Banning, unbanning and revoking a device ask for Face ID or Touch ID.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para banear, desbanear o revocar un dispositivo se pide Face ID o Touch ID."
+          }
+        }
+      }
+    },
+    "Banning, unbanning and revoking a device ask for Touch ID or your password.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para banear, desbanear o revocar un dispositivo se pide Touch ID o tu contraseña."
           }
         }
       }
@@ -397,6 +545,32 @@
         }
       }
     },
+    "Blocked %lld times": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bloqueado %lld veces"
+          }
+        }
+      }
+    },
+    "Blocked (activity tab)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blocked"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bloqueados"
+          }
+        }
+      }
+    },
     "Blocked from the next time it opens the app.": {
       "localizations": {
         "es": {
@@ -407,12 +581,42 @@
         }
       }
     },
-    "Blocking": {
+    "Blocking is off": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bloqueo"
+            "value": "Bloqueo desactivado"
+          }
+        }
+      }
+    },
+    "Blocking is off for this app: the ban is recorded, but the device still gets in.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El bloqueo está desactivado en esta app: el baneo se registra, pero el dispositivo sigue entrando."
+          }
+        }
+      }
+    },
+    "Blocking is off, so these devices were let in.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El bloqueo está desactivado, así que estos dispositivos pudieron entrar."
+          }
+        }
+      }
+    },
+    "Blocking is off: it is recorded as blocked, but it still gets in.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bloqueo desactivado: se registra como bloqueado, pero sigue entrando."
           }
         }
       }
@@ -427,12 +631,22 @@
         }
       }
     },
-    "Can administer this Worker": {
+    "Blocking off": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pueden administrar este Worker"
+            "value": "Bloqueo desactivado"
+          }
+        }
+      }
+    },
+    "Blocking on": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bloqueo activado"
           }
         }
       }
@@ -467,32 +681,12 @@
         }
       }
     },
-    "Cancel Pairing": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cancelar emparejamiento"
-          }
-        }
-      }
-    },
     "Cancel its pending unban?": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "¿Cancelar su desbaneo pendiente?"
-          }
-        }
-      }
-    },
-    "Cancel this pairing?": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Cancelar este emparejamiento?"
           }
         }
       }
@@ -547,6 +741,26 @@
         }
       }
     },
+    "Code or ID": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Código o ID"
+          }
+        }
+      }
+    },
+    "Code, note or hash": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Código, nota o hash"
+          }
+        }
+      }
+    },
     "Compare the codes": {
       "localizations": {
         "es": {
@@ -573,6 +787,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Confirma este cambio en tu lista de baneos."
+          }
+        }
+      }
+    },
+    "Connect With Admin Token…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectar con un token de administración…"
           }
         }
       }
@@ -647,6 +871,26 @@
         }
       }
     },
+    "Copy the link the terminal shows and paste it here.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copia el enlace que muestra el terminal y pégalo aquí."
+          }
+        }
+      }
+    },
+    "Could Not Load": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo cargar"
+          }
+        }
+      }
+    },
     "Could Not Revoke This Device": {
       "localizations": {
         "es": {
@@ -687,22 +931,32 @@
         }
       }
     },
+    "Debug builds only": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo en compilaciones de depuración"
+          }
+        }
+      }
+    },
+    "Debug builds only. The token can ban and unban anyone in this Worker. Prefer pairing.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo en compilaciones de depuración. El token puede banear y desbanear a cualquiera en este Worker. Es mejor emparejar."
+          }
+        }
+      }
+    },
     "Device": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Dispositivo"
-          }
-        }
-      }
-    },
-    "Device (idfv)": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dispositivo (idfv)"
           }
         }
       }
@@ -727,27 +981,57 @@
         }
       }
     },
+    "DeviceCheck not set up": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DeviceCheck sin configurar"
+          }
+        }
+      }
+    },
     "Done": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hecho"
+            "value": "OK"
           }
         }
       }
     },
-    "Each gets back in the next time it opens the app.": {
+    "Each of these devices gets back in the next time it opens the app.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cada uno vuelve a entrar la próxima vez que abra la app."
+            "value": "Cada uno de estos dispositivos vuelve a entrar la próxima vez que abra la app."
           }
         }
       }
     },
-    "End": {
+    "Enter an HTTPS address (or http://localhost for wrangler dev).": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe una dirección HTTPS (o http://localhost para wrangler dev)."
+          }
+        }
+      }
+    },
+    "Enter the admin token.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe el token de administración."
+          }
+        }
+      }
+    },
+    "Exit": {
       "localizations": {
         "es": {
           "stringUnit": {
@@ -757,22 +1041,12 @@
         }
       }
     },
-    "End Sample Data": {
+    "Exit Sample Data": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Salir de los datos de ejemplo"
-          }
-        }
-      }
-    },
-    "Every ban, unban or revoke is confirmed with Face ID or Touch ID.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cada baneo, desbaneo o revocación se confirma con Face ID o Touch ID."
           }
         }
       }
@@ -817,6 +1091,16 @@
         }
       }
     },
+    "Filtered list": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lista filtrada"
+          }
+        }
+      }
+    },
     "Find": {
       "localizations": {
         "es": {
@@ -827,12 +1111,12 @@
         }
       }
     },
-    "Find a blocked user by their support code, then unban them. Or ban someone.": {
+    "Find a banned device by its support code and unban it. Or ban one.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Encuentra a un usuario bloqueado por su código de soporte y desbanéalo. O banea a alguien."
+            "value": "Con el código de soporte, busca un dispositivo baneado y desbanéalo. También puedes banear uno."
           }
         }
       }
@@ -917,6 +1201,16 @@
         }
       }
     },
+    "Have access to this Worker": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tienen acceso a este Worker"
+          }
+        }
+      }
+    },
     "Hide Keyboard": {
       "localizations": {
         "es": {
@@ -957,52 +1251,42 @@
         }
       }
     },
-    "I have the hash, not the value": {
+    "Identifier for vendor (IDFV)": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tengo el hash, no el valor"
+            "value": "Identificador de proveedor (IDFV)"
           }
         }
       }
     },
-    "Identifier": {
+    "If the code is wrong, nobody is unbanned. If it is right, the device gets back in the next time it opens the app.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Identificador"
+            "value": "Si el código está mal, no se desbanea a nadie. Si está bien, el dispositivo vuelve a entrar la próxima vez que abra la app."
           }
         }
       }
     },
-    "In observation mode these devices were let in.": {
+    "Install ID": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "En modo observación, estos dispositivos pudieron entrar."
+            "value": "ID de instalación"
           }
         }
       }
     },
-    "Install": {
+    "Is this a user ID or a hash?": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Instalación"
-          }
-        }
-      }
-    },
-    "Is this a hash?": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Es un hash?"
+            "value": "¿Es un ID de usuario o un hash?"
           }
         }
       }
@@ -1037,12 +1321,22 @@
         }
       }
     },
+    "It has 64 characters, like the hashes in the ban list. If you copied it from the ban list or the logs, it is a hash. If it comes from your own accounts, it is a user ID.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tiene 64 caracteres, como los hashes de la lista de baneos. Si lo copiaste de la lista de baneos o de los logs, es un hash. Si viene de tus propias cuentas, es un ID de usuario."
+          }
+        }
+      }
+    },
     "It shows a QR code and a link. They are valid for 10 minutes.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Muestra un código QR y un enlace. Valen durante 10 minutos."
+            "value": "Muestra un código QR y un enlace. Son válidos durante 10 minutos."
           }
         }
       }
@@ -1053,6 +1347,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No estaba en la lista de baneos."
+          }
+        }
+      }
+    },
+    "Its hash works too: paste it as it is.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Su hash también sirve: pégalo tal cual."
           }
         }
       }
@@ -1083,16 +1387,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Visto por última vez %@."
-          }
-        }
-      }
-    },
-    "Last used": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Último uso"
           }
         }
       }
@@ -1157,6 +1451,16 @@
         }
       }
     },
+    "More": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Más"
+          }
+        }
+      }
+    },
     "Name": {
       "localizations": {
         "es": {
@@ -1217,32 +1521,12 @@
         }
       }
     },
-    "No DeviceCheck": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sin DeviceCheck"
-          }
-        }
-      }
-    },
     "No Matches": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Sin coincidencias"
-          }
-        }
-      }
-    },
-    "No checks in the last 30 days.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ninguna comprobación en los últimos 30 días."
           }
         }
       }
@@ -1262,7 +1546,27 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ningún dispositivo fue bloqueado en los últimos 30 días."
+            "value": "No se bloqueó ningún dispositivo en los últimos 30 días."
+          }
+        }
+      }
+    },
+    "No device with this code opened the app in the last 30 days. Check each character with the user before you unban.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ningún dispositivo con este código ha abierto la app en los últimos 30 días. Repasa cada carácter con el usuario antes de desbanear."
+          }
+        }
+      }
+    },
+    "No device with this install ID has opened the app in the last 30 days. Check the ID before you ban it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ningún dispositivo con este ID de instalación ha abierto la app en los últimos 30 días. Comprueba el ID antes de banearlo."
           }
         }
       }
@@ -1347,6 +1651,16 @@
         }
       }
     },
+    "Not confirmed, so nothing was sent. Try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se confirmó, así que no se envió nada. Vuelve a intentarlo."
+          }
+        }
+      }
+    },
     "Note": {
       "localizations": {
         "es": {
@@ -1363,16 +1677,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nota, por ejemplo: fraude con contracargos"
-          }
-        }
-      }
-    },
-    "Note, support code or hash": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nota, código de soporte o hash"
           }
         }
       }
@@ -1417,22 +1721,22 @@
         }
       }
     },
-    "Observation": {
+    "Off": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Observación"
+            "value": "Desactivado"
           }
         }
       }
     },
-    "Observation mode: blocks are only recorded": {
+    "On": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Modo observación: los bloqueos solo se registran"
+            "value": "Activado"
           }
         }
       }
@@ -1457,12 +1761,12 @@
         }
       }
     },
-    "On your computer, in your NonGrata checkout, run:": {
+    "On the computer where NonGrata is set up, in its folder, run:": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "En tu ordenador, en tu copia de NonGrata, ejecuta:"
+            "value": "En el Mac o PC donde está configurado NonGrata, en su carpeta, ejecuta:"
           }
         }
       }
@@ -1473,16 +1777,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Solo este identificador sale de la lista. Un dispositivo bloqueado sigue bloqueado: para liberarlo, desbanéalo por su código de soporte."
-          }
-        }
-      }
-    },
-    "Optional, only administrators see it. The device is blocked the next time it checks in, along with its other identifiers.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Opcional, solo la ven los administradores. El dispositivo queda bloqueado en su próxima comprobación, junto con sus otros identificadores."
           }
         }
       }
@@ -1527,6 +1821,16 @@
         }
       }
     },
+    "Paired %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se emparejó %@"
+          }
+        }
+      }
+    },
     "Paired Devices": {
       "localizations": {
         "es": {
@@ -1557,12 +1861,12 @@
         }
       }
     },
-    "Paste the link instead": {
+    "Paste the Link Instead": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pegar el enlace en su lugar"
+            "value": "Pegar el enlace"
           }
         }
       }
@@ -1603,6 +1907,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bloqueados recientemente"
+          }
+        }
+      }
+    },
+    "Refresh": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualizar"
           }
         }
       }
@@ -1687,12 +2001,29 @@
         }
       }
     },
-    "Revoked": {
+    "Revoked %@": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Revocado"
+            "value": "Se revocó %@"
+          }
+        }
+      }
+    },
+    "Revoked (section)": {
+      "comment": "Header of the list of revoked devices",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revoked"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revocados"
           }
         }
       }
@@ -1723,6 +2054,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Datos de ejemplo. No se envía nada a ningún sitio."
+          }
+        }
+      }
+    },
+    "Save": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar"
           }
         }
       }
@@ -1767,6 +2108,16 @@
         }
       }
     },
+    "Settings…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajustes…"
+          }
+        }
+      }
+    },
     "Show": {
       "localizations": {
         "es": {
@@ -1777,12 +2128,32 @@
         }
       }
     },
+    "Show All": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar todo"
+          }
+        }
+      }
+    },
     "Since": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Desde"
+          }
+        }
+      }
+    },
+    "Someone else set up NonGrata? Ask them to run it and show you the code. They approve this device at the end.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿NonGrata lo configuró otra persona? Pídele que ejecute el comando y te enseñe el código. Al final, esa persona aprueba este dispositivo."
           }
         }
       }
@@ -1813,6 +2184,26 @@
         }
       }
     },
+    "Stop Pairing": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detener emparejamiento"
+          }
+        }
+      }
+    },
+    "Stop this pairing?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Detener este emparejamiento?"
+          }
+        }
+      }
+    },
     "Support code": {
       "localizations": {
         "es": {
@@ -1838,7 +2229,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Código de soporte o install ID"
+            "value": "Código o ID de instalación"
           }
         }
       }
@@ -1853,32 +2244,22 @@
         }
       }
     },
-    "That is a hash, not the identifier. Turn on “I have the hash”.": {
+    "That is a hash, not the identifier itself.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Eso es un hash, no el identificador. Activa «Tengo el hash»."
+            "value": "Eso es un hash, no el identificador."
           }
         }
       }
     },
-    "The 64-character hash from the ban list or the Worker’s logs.": {
+    "The 8-character code a banned user sees in your app, or their install ID.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El hash de 64 caracteres de la lista de baneos o de los logs del Worker."
-          }
-        }
-      }
-    },
-    "The 8-character code on the user’s suspended screen, or their install ID.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El código de 8 caracteres de la pantalla de suspensión del usuario, o su install ID."
+            "value": "El código de 8 caracteres que tu app muestra a un usuario baneado, o su ID de instalación."
           }
         }
       }
@@ -1898,17 +2279,17 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El ID que NonGrata crea en el primer arranque. Sobrevive a reinstalar la app."
+            "value": "El ID que NonGrata crea la primera vez que se abre la app. No cambia aunque se reinstale."
           }
         }
       }
     },
-    "The Worker did not accept this device. It may have been revoked, or the pairing was not approved.": {
+    "The Worker did not accept that value. Check that you typed or pasted all of it, and nothing else.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El Worker no aceptó este dispositivo. Puede que se haya revocado o que el emparejamiento no se aprobara."
+            "value": "El Worker no aceptó ese valor. Comprueba que lo escribiste o pegaste entero, sin nada de más."
           }
         }
       }
@@ -1933,6 +2314,16 @@
         }
       }
     },
+    "The Worker rejected the request: %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El Worker rechazó la petición: %@"
+          }
+        }
+      }
+    },
     "The Worker reported a different verification code than this device computed. Cancel this pairing in the terminal and start again.": {
       "localizations": {
         "es": {
@@ -1953,6 +2344,36 @@
         }
       }
     },
+    "The admin token for this Worker is missing.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falta el token de administración de este Worker."
+          }
+        }
+      }
+    },
+    "The ban starts the next time the app is opened. From then on it covers every device this account is used on, not only this identifier.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El baneo empieza la próxima vez que se abra la app. A partir de entonces cubre todos los dispositivos donde se use esta cuenta, no solo este identificador."
+          }
+        }
+      }
+    },
+    "The ban starts the next time the app is opened. From then on it covers the whole device, not only this identifier.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El baneo empieza la próxima vez que se abra la app. A partir de entonces cubre el dispositivo entero, no solo este identificador."
+          }
+        }
+      }
+    },
     "The iCloud account’s record ID. A ban on it follows the person to their other devices.": {
       "localizations": {
         "es": {
@@ -1969,6 +2390,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "La clave se borra. Cancela el emparejamiento también en el terminal."
+          }
+        }
+      }
+    },
+    "The note is optional. Only administrators see it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La nota es opcional. Solo la ven los administradores."
           }
         }
       }
@@ -2033,12 +2464,52 @@
         }
       }
     },
+    "This Worker no longer accepts this device. It was probably revoked. Remove the Worker in Settings, then pair again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este Worker ya no acepta este dispositivo. Seguramente se revocó su acceso. Quita el Worker en Ajustes y vuelve a emparejarlo."
+          }
+        }
+      }
+    },
+    "This Worker was added by a development build of the app. Remove it and pair this device instead.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este Worker se añadió desde una compilación de desarrollo de la app. Quítalo y empareja este dispositivo."
+          }
+        }
+      }
+    },
+    "This app is no longer set up in the Worker. Refresh to load the current apps.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta app ya no está configurada en el Worker. Actualiza para cargar las apps actuales."
+          }
+        }
+      }
+    },
     "This app talks only to your Worker. No account, no analytics.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Esta app solo habla con tu Worker. Sin cuenta, sin analítica."
+            "value": "Esta app solo se comunica con tu Worker. Sin cuentas ni analíticas."
+          }
+        }
+      }
+    },
+    "This could be a hash or a user ID: you will be asked which.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puede ser un hash o un ID de usuario: se te preguntará cuál es."
           }
         }
       }
@@ -2053,22 +2524,32 @@
         }
       }
     },
-    "This device can now administer %@.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Este dispositivo ya puede administrar %@."
-          }
-        }
-      }
-    },
     "This device has no Secure Enclave, so it cannot keep a pairing key.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Este dispositivo no tiene Secure Enclave, así que no puede guardar una clave de emparejamiento."
+          }
+        }
+      }
+    },
+    "This device has read-only access. To ban or unban, ask an administrator to pair it again as admin.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este dispositivo tiene acceso de solo lectura. Para banear o desbanear, pide a un administrador que lo empareje de nuevo como administrador."
+          }
+        }
+      }
+    },
+    "This device has read-only access: it can look, but not ban or unban.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este dispositivo tiene acceso de solo lectura: puede consultar, pero no banear ni desbanear."
           }
         }
       }
@@ -2083,22 +2564,62 @@
         }
       }
     },
+    "This device now has access to %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este dispositivo ya tiene acceso a %@."
+          }
+        }
+      }
+    },
     "This device was unbanned and has not opened the app since. Banning it now cancels that unban: it stays blocked.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Este dispositivo fue desbaneado y no ha abierto la app desde entonces. Banearlo ahora cancela ese desbaneo: sigue bloqueado."
+            "value": "Este dispositivo se desbaneó y no ha vuelto a abrir la app. Si lo baneas ahora, ese desbaneo se cancela y sigue bloqueado."
           }
         }
       }
     },
     "This device’s clock is %lld minutes away from the Worker’s. Turn on Set Automatically in the date and time settings, then try again.": {
       "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "This device’s clock is %lld minute away from the Worker’s. Turn on Set Automatically in the date and time settings, then try again."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "This device’s clock is %lld minutes away from the Worker’s. Turn on Set Automatically in the date and time settings, then try again."
+                }
+              }
+            }
+          }
+        },
         "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El reloj de este dispositivo difiere %lld minutos del del Worker. Activa Ajustar automáticamente en los ajustes de fecha y hora y vuelve a intentarlo."
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "El reloj de este dispositivo y el del Worker difieren en %lld minuto. Activa el ajuste automático de fecha y hora en los ajustes del sistema y vuelve a intentarlo."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "El reloj de este dispositivo y el del Worker difieren en %lld minutos. Activa el ajuste automático de fecha y hora en los ajustes del sistema y vuelve a intentarlo."
+                }
+              }
+            }
           }
         }
       }
@@ -2133,12 +2654,12 @@
         }
       }
     },
-    "This device’s role does not allow that.": {
+    "This install ID belongs to device %@, so the whole device is unbanned. It gets back in the next time it opens the app.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El rol de este dispositivo no lo permite."
+            "value": "Este ID de instalación es del dispositivo %@, así que se desbanea el dispositivo entero. Vuelve a entrar la próxima vez que abra la app."
           }
         }
       }
@@ -2149,16 +2670,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Esto es un hash, así que se usa tal cual."
-          }
-        }
-      }
-    },
-    "This is device %@’s install ID, so the whole device is unbanned. Its automatic bans leave the list now, and it gets back in on its next check.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Es el install ID del dispositivo %@, así que se desbanea el dispositivo entero. Sus baneos automáticos salen de la lista ahora, y vuelve a entrar en su próxima comprobación."
           }
         }
       }
@@ -2193,22 +2704,22 @@
         }
       }
     },
-    "This looks like a hash. If it is one, turn on “I have the hash”.": {
+    "This looks like a support code. Enter it in Find a device, on Home.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parece un hash. Si lo es, activa «Tengo el hash»."
+            "value": "Parece un código de soporte. Escríbelo en Buscar un dispositivo, en Inicio."
           }
         }
       }
     },
-    "This looks like a support code. Find it on the home screen instead.": {
+    "This pairing link has expired. Run pnpm ng pair again and use the new one. If it is new, check this device’s date and time.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parece un código de soporte. Búscalo en la pantalla de inicio."
+            "value": "Este enlace de emparejamiento ha caducado. Ejecuta pnpm ng pair otra vez y usa el nuevo. Si acabas de crearlo, revisa la fecha y la hora de este dispositivo."
           }
         }
       }
@@ -2243,22 +2754,32 @@
         }
       }
     },
-    "To add one, run pnpm ng pair on your computer and scan its code.": {
+    "To add one, run pnpm ng pair on your computer and open its code or link on the new device. To remove one, revoke it.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Para añadir uno, ejecuta pnpm ng pair en tu ordenador y escanea su código."
+            "value": "Para añadir uno, ejecuta pnpm ng pair en tu Mac o PC y abre su código o su enlace en el dispositivo nuevo. Para quitar uno, revócalo."
           }
         }
       }
     },
-    "To ban it, find it by its install ID. A support code alone cannot ban a device.": {
+    "To ban it, find it by its install ID: your app can send it to your backend or logs. A support code alone cannot ban a device.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Para banearlo, búscalo por su install ID. Con el código de soporte solo no se puede banear un dispositivo."
+            "value": "Para banearlo, búscalo por su ID de instalación: tu app puede enviarlo a tu backend o a tus logs. Solo con el código de soporte no se puede banear un dispositivo."
+          }
+        }
+      }
+    },
+    "To connect, you need a NonGrata Worker and a pairing code from whoever runs it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para conectar necesitas un Worker de NonGrata y un código de emparejamiento de quien lo administra."
           }
         }
       }
@@ -2303,12 +2824,42 @@
         }
       }
     },
-    "Unban This Device": {
+    "Unban %@ %@…?": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Desbanear este dispositivo"
+            "value": "¿Desbanear %2$@… (%1$@)?"
+          }
+        }
+      }
+    },
+    "Unban Anyway…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desbanear de todos modos…"
+          }
+        }
+      }
+    },
+    "Unban This Device…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desbanear este dispositivo…"
+          }
+        }
+      }
+    },
+    "Unban device %@?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Desbanear el dispositivo %@?"
           }
         }
       }
@@ -2319,16 +2870,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Desbaneo pendiente"
-          }
-        }
-      }
-    },
-    "Unban this device?": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Desbanear este dispositivo?"
           }
         }
       }
@@ -2358,7 +2899,23 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Desbaneó %@"
+            "value": "Desbaneo · %@"
+          }
+        }
+      }
+    },
+    "Unbanned (change)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unbanned"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desbaneo"
           }
         }
       }
@@ -2368,27 +2925,27 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Desbaneó un dispositivo"
+            "value": "Desbaneo de un dispositivo"
           }
         }
       }
     },
-    "Unbanned, waiting for their next check": {
+    "Unbanned. It gets back in the next time it opens the app.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Desbaneados, a la espera de su próxima comprobación"
+            "value": "Desbaneado. Vuelve a entrar la próxima vez que abra la app."
           }
         }
       }
     },
-    "Unbanned. Its automatic bans left the list, and the device gets back in on its next check.": {
+    "Unbanned. The device gets back in the next time it opens the app.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Desbaneado. Sus baneos automáticos salieron de la lista, y el dispositivo vuelve a entrar en su próxima comprobación."
+            "value": "Desbaneado. El dispositivo vuelve a entrar la próxima vez que abra la app."
           }
         }
       }
@@ -2423,22 +2980,32 @@
         }
       }
     },
-    "Unlock NonGrata Dashboard to read your Workers.": {
+    "Unlock NonGrata to read your Workers.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Desbloquea NonGrata Dashboard para consultar tus Workers."
+            "value": "Desbloquea NonGrata para consultar tus Workers."
           }
         }
       }
     },
-    "Use the link when scanning is not possible, for example on a Mac.": {
+    "Use the link when scanning is not possible, for example on a Mac: open it, or paste it here.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usa el enlace cuando no se pueda escanear, por ejemplo en un Mac."
+            "value": "Usa el enlace cuando no se pueda escanear, por ejemplo en un Mac: ábrelo o pégalo aquí."
+          }
+        }
+      }
+    },
+    "Used only if the Worker cannot list its apps (versions before pairing).": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo se usa si el Worker no puede listar sus apps (versiones anteriores al emparejamiento)."
           }
         }
       }
@@ -2453,12 +3020,12 @@
         }
       }
     },
-    "Value": {
+    "Vendor ID (IDFV)": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Valor"
+            "value": "ID de proveedor (IDFV)"
           }
         }
       }
@@ -2493,22 +3060,12 @@
         }
       }
     },
-    "Waiting for your approval in the terminal…": {
+    "Waiting for approval in the terminal…": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Esperando tu aprobación en el terminal…"
-          }
-        }
-      }
-    },
-    "Without DeviceCheck a ban does not survive erasing the device.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sin DeviceCheck un baneo no sobrevive a borrar el dispositivo."
+            "value": "Esperando la aprobación en el terminal…"
           }
         }
       }
@@ -2563,12 +3120,72 @@
         }
       }
     },
+    "change your ban list": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "cambiar tu lista de baneos"
+          }
+        }
+      }
+    },
+    "https://nongrata-myapp.example.workers.dev": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "https://nongrata-myapp.example.workers.dev"
+          }
+        }
+      }
+    },
     "iCloud account": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Cuenta de iCloud"
+          }
+        }
+      }
+    },
+    "iCloud record ID": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ID de registro de iCloud"
+          }
+        }
+      }
+    },
+    "myapp, myapp-beta": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "myapp, myapp-beta"
+          }
+        }
+      }
+    },
+    "pair this device with the Worker": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "emparejar este dispositivo con el Worker"
+          }
+        }
+      }
+    },
+    "read your Workers": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "consultar tus Workers"
           }
         }
       }

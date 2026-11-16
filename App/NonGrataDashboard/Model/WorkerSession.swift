@@ -79,7 +79,7 @@ final class WorkerSession {
             unusableReason = token.isEmpty ? String(localized: "The admin token for this Worker is missing.") : nil
             #else
             client = AdminClient(baseURL: worker.url, transport: env.transport, authenticator: NoAuthenticator())
-            unusableReason = String(localized: "This Worker was added with an admin token, which only debug builds support. Remove it and pair this device instead.")
+            unusableReason = String(localized: "This Worker was added by a development build of the app. Remove it and pair this device instead.")
             #endif
         }
     }

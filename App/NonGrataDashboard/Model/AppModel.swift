@@ -24,6 +24,12 @@ enum Pane: Hashable, CaseIterable {
         case .settings: .settings
         }
     }
+
+    /// The section a pushed screen is, where there is a sidebar.
+    init?(_ destination: Destination) {
+        guard let pane = Pane.allCases.first(where: { $0.destination == destination }) else { return nil }
+        self = pane
+    }
 }
 
 /// Screens pushed on top of a section.
@@ -49,8 +55,13 @@ final class AppModel {
     var selectedWorker: WorkerRef? {
         didSet { if oldValue != selectedWorker { path = [] } }
     }
+    /// The section selected in the sidebar. Without a sidebar it stays `.home`: the section on
+    /// screen is the first of `path`.
     var section: Pane = .home
     var path: [Destination] = []
+    /// Whether the window has room for a sidebar: always on the Mac, by its width on iPad, never
+    /// on iPhone. `RootView` keeps it current through `adaptNavigation(wide:)`.
+    private(set) var isWide = false
     private(set) var isDemoActive = false
     var isAddingWorker = false
     /// A pairing link that arrived by URL, waiting for the pairing sheet.
@@ -74,11 +85,12 @@ final class AppModel {
         let defaults = UserDefaults.standard
         if defaults.bool(forKey: "NonGrataDemo") {
             startDemo()
+            // As on iPhone, pushed on Home; where there is a sidebar the first becomes its section.
             switch defaults.string(forKey: "NonGrataDemoSection") {
-            case "bans": open(.bans, pushing: .bans)
-            case "activity", "checks", "log": open(.activity, pushing: .activity)
-            case "settings": open(.settings, pushing: .settings)
-            case "devices": open(.settings, pushing: .settings, .devices)
+            case "bans": path = [.bans]
+            case "activity", "checks", "log": path = [.activity]
+            case "settings": path = [.settings]
+            case "devices": path = [.settings, .devices]
             case "identifier", "lookup": path = [.identifier]
             case "device":
                 // The sample data is deterministic, so a throwaway demo Worker knows a blocked ref.
@@ -99,17 +111,74 @@ final class AppModel {
             isAddingWorker = true
         }
         #endif
+        #if os(macOS)
+        adaptNavigation(wide: true)
+        #endif
     }
 
-    /// Opens a section: on iPad and Mac the sidebar selects it; on iPhone it is pushed on Home.
-    private func open(_ section: Pane, pushing destinations: Destination...) {
-        self.section = section
-        path = destinations
+    // MARK: Navigation
+
+    /// The sections are in a sidebar. Otherwise (iPhone, a narrow iPad window, or a Worker that
+    /// cannot be used yet) there is one stack and the sections are pushed on Home.
+    var showsSidebar: Bool {
+        isWide && currentSession?.isReady == true
     }
 
-    /// With a sidebar, the section itself is not pushed: drop it from a path seeded for iPhone.
-    func trimPathForSidebar() {
-        if let first = path.first, first == section.destination { path.removeFirst() }
+    /// Whether `show(_:)` has somewhere to go: Settings with any Worker (it is where one is
+    /// removed), the others only with a Worker that works.
+    func canShow(_ pane: Pane) -> Bool {
+        guard let session = currentSession else { return false }
+        return pane == .settings || session.isReady
+    }
+
+    /// Goes to a section from anywhere (the sidebar, the menu commands): selected in the sidebar,
+    /// or pushed on Home where there is none. Whatever was pushed before goes away.
+    func show(_ pane: Pane) {
+        guard canShow(pane) else { return }
+        if showsSidebar {
+            section = pane
+            path = []
+        } else {
+            path = pane.destination.map { [$0] } ?? []
+        }
+    }
+
+    /// The window got room for a sidebar, or lost it (an iPad window resized, or put next to
+    /// another app): the place stays the same, said the other way. Banned with a device open is
+    /// `section == .bans, path == [.device]` with a sidebar and `path == [.bans, .device]` without.
+    func adaptNavigation(wide: Bool) {
+        let hadSidebar = showsSidebar
+        isWide = wide
+        if wide {
+            if showsSidebar { adoptPushedSection() }
+        } else {
+            if hadSidebar, let destination = section.destination { path.insert(destination, at: 0) }
+            section = .home
+        }
+    }
+
+    /// With a sidebar a section is selected, not pushed: take it from the front of a path made
+    /// for a stack. Nothing to do for a path that starts with a device or the identifier screen:
+    /// those stay pushed on the section there is.
+    func adoptPushedSection() {
+        guard let first = path.first, let pane = Pane(first) else { return }
+        section = pane
+        path.removeFirst()
+    }
+
+    /// The Refresh command: the Worker's apps again, then every list that is open.
+    func refresh() async {
+        guard let session = currentSession, session.isReady else { return }
+        await session.loadApps(force: true)
+        session.noteChange()
+    }
+
+    /// Back to Home after the Worker on screen changed. With a sidebar, what was pushed on the
+    /// old section goes too; without one the section is always Home and the path stays.
+    private func showHome() {
+        guard section != .home else { return }
+        section = .home
+        path = []
     }
 
     func reload() {
@@ -186,7 +255,7 @@ final class AppModel {
     func startDemo() {
         isDemoActive = true
         selectedWorker = .demo
-        section = .home
+        showHome()
     }
 
     func endDemo() {
@@ -194,7 +263,7 @@ final class AppModel {
         isDemoActive = false
         if selectedWorker == .demo {
             selectedWorker = workers.first.map { .paired($0.id) }
-            section = .home
+            showHome()
         }
     }
 
@@ -206,7 +275,7 @@ final class AppModel {
         reload()
         if select {
             selectedWorker = .paired(worker.id)
-            section = .home
+            showHome()
         }
     }
 
@@ -228,7 +297,7 @@ final class AppModel {
         sessions[ref] = nil
         if selectedWorker == ref {
             selectedWorker = nil
-            section = .home
+            showHome()
         }
         reload()
     }

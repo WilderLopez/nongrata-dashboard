@@ -3,8 +3,9 @@
 import NonGrataAdminKit
 import SwiftUI
 
-/// User-facing text for every error the kit can throw. The Worker's own `error` strings are
-/// shown as they come: they are short English sentences meant for that.
+/// User-facing text for every error the kit can throw: what happened and, where there is one,
+/// the next step. The Worker's own `error` strings are English and terse, so the ones a person
+/// can run into get a sentence of their own and the rest are shown after an explanation.
 enum ErrorText {
     static func message(for error: any Error) -> String {
         switch error {
@@ -25,18 +26,23 @@ enum ErrorText {
         switch error {
         case .badRequest("value is a hash"):
             // The forms send a pasted hash as a hash; this is for whatever still gets there.
-            return String(localized: "That is a hash, not the identifier. Turn on “I have the hash”.")
+            return String(localized: "That is a hash, not the identifier itself.")
+        case .badRequest("invalid value"):
+            return String(localized: "The Worker did not accept that value. Check that you typed or pasted all of it, and nothing else.")
+        case .badRequest("app not configured"):
+            return String(localized: "This app is no longer set up in the Worker. Refresh to load the current apps.")
         case .badRequest(let reason):
-            return reason
+            return String(localized: "The Worker rejected the request: \(reason)")
         case .invalidPairing:
             return String(localized: "This pairing link is no longer valid: it expired, was already used, or was cancelled. Create a new one with pnpm ng pair.")
         case .unauthorized:
-            return String(localized: "The Worker did not accept this device. It may have been revoked, or the pairing was not approved.")
+            // Never a pairing that waits for approval: there a 401 becomes `PairingError.rejected`.
+            return String(localized: "This Worker no longer accepts this device. It was probably revoked. Remove the Worker in Settings, then pair again.")
         case .clockSkew(let serverTime):
             let minutes = max(1, Int((abs(serverTime.timeIntervalSinceNow) / 60).rounded()))
             return String(localized: "This device’s clock is \(minutes) minutes away from the Worker’s. Turn on Set Automatically in the date and time settings, then try again.")
         case .forbidden:
-            return String(localized: "This device’s role does not allow that.")
+            return String(localized: "This device has read-only access. To ban or unban, ask an administrator to pair it again as admin.")
         case .notFound:
             return String(localized: "This Worker does not support that. It may need a newer version of NonGrata.")
         case .rateLimited:
@@ -56,7 +62,8 @@ enum ErrorText {
     static func message(for error: SigningKeyError) -> String {
         switch error {
         case .authenticationFailed:
-            return String(localized: "Authentication was cancelled or failed.")
+            // Cancelled or failed, the request was never signed: say that nothing changed.
+            return String(localized: "Not confirmed, so nothing was sent. Try again.")
         case .keyNotFound:
             return String(localized: "This device’s key for the Worker is missing. Remove the Worker and pair it again.")
         case .keyInvalidated:
@@ -109,6 +116,23 @@ extension EnvironmentValues {
 }
 
 extension View {
+    /// Reloads a screen: by pulling down where there is a touch screen and, on the Mac, where
+    /// that gesture does not exist, with a toolbar button. The Refresh command (Command-R) is
+    /// the app's and reloads every open list (`AppModel.refresh`).
+    func refreshes(_ action: @escaping @MainActor () async -> Void) -> some View {
+        #if os(macOS)
+        refreshable { await action() }
+            .toolbar {
+                ToolbarItem(placement: .automatic) {
+                    Button("Refresh", systemImage: "arrow.clockwise") { Task { await action() } }
+                        .help("Refresh")
+                }
+            }
+        #else
+        refreshable { await action() }
+        #endif
+    }
+
     /// The keyboard goes away when the list is dragged and with a button above it, as well as
     /// when the field is submitted. `dismiss` clears the screen's focus.
     func hidesKeyboard(_ dismiss: @escaping () -> Void) -> some View {
@@ -132,9 +156,31 @@ extension IdentifierKind {
     /// The name people see. The raw kind stays in parentheses only where it helps match logs.
     var title: LocalizedStringKey {
         switch self {
-        case .idfv: "Device (idfv)"
-        case .install: "Install"
+        case .idfv: "Vendor ID (IDFV)"
+        case .install: "Install ID"
         case .icloud: "iCloud account"
+        case .user: "User ID"
+        case .androidID: "Android ID"
+        }
+    }
+
+    /// `title` as a string, to go inside another sentence.
+    var name: String {
+        switch self {
+        case .idfv: String(localized: "Vendor ID (IDFV)")
+        case .install: String(localized: "Install ID")
+        case .icloud: String(localized: "iCloud account")
+        case .user: String(localized: "User ID")
+        case .androidID: String(localized: "Android ID")
+        }
+    }
+
+    /// What an identifier field asks for: the value itself, not the type.
+    var placeholder: LocalizedStringKey {
+        switch self {
+        case .idfv: "Identifier for vendor (IDFV)"
+        case .install: "Install ID"
+        case .icloud: "iCloud record ID"
         case .user: "User ID"
         case .androidID: "Android ID"
         }
@@ -246,6 +292,22 @@ enum ActorText {
 
 // MARK: - Shared views
 
+/// A state in a few words, with its colour on the icon only: as the colour of the text, the
+/// system's green, orange and red are too light to read on a white background.
+struct StatusLabel: View {
+    let title: Text
+    let systemImage: String
+    let color: Color
+
+    var body: some View {
+        Label {
+            title
+        } icon: {
+            Image(systemName: systemImage).foregroundStyle(color)
+        }
+    }
+}
+
 /// A message with an optional retry button, for a failed load.
 struct ErrorBanner: View {
     let message: String
@@ -253,8 +315,7 @@ struct ErrorBanner: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label(message, systemImage: "exclamationmark.triangle.fill")
-                .foregroundStyle(.red)
+            StatusLabel(title: Text(message), systemImage: "exclamationmark.triangle.fill", color: .red)
                 .font(.callout)
             if let retry {
                 Button("Try Again", action: retry)
@@ -262,6 +323,55 @@ struct ErrorBanner: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Why Banned and Activity have nothing to list when the Worker's apps did not load: the error
+/// with a way to try again, a Worker without apps, or the wait. Without it those screens would
+/// wait forever, or call an empty answer "Nobody Is Banned".
+struct AppsUnavailableView: View {
+    let session: WorkerSession
+
+    var body: some View {
+        switch session.appsState {
+        case .failed(let message):
+            ContentUnavailableView {
+                Label("Could Not Load", systemImage: "exclamationmark.triangle")
+            } description: {
+                Text(message)
+            } actions: {
+                Button("Try Again") { Task { await session.loadApps(force: true) } }
+            }
+        case .loaded:
+            ContentUnavailableView("No Apps", systemImage: "app.dashed",
+                                   description: Text("This Worker has no app configured. Set HASH_PREFIX_<APP> and deploy it again."))
+        case .idle, .loading:
+            ProgressView()
+        }
+    }
+}
+
+/// Which of the Worker's apps the screens show. Only worth showing when it has more than one.
+struct AppPicker: View {
+    let session: WorkerSession
+
+    var body: some View {
+        Picker("App", selection: Binding(
+            get: { session.currentApp?.name },
+            set: { session.selectedApp = $0 }
+        )) {
+            ForEach(session.apps) { app in
+                Text(verbatim: app.name).tag(Optional(app.name))
+            }
+        }
+    }
+}
+
+/// For a device paired with read-only access, why a screen has no button to ban or unban. A
+/// plain text: use it as a section's footer.
+struct ReadOnlyNote: View {
+    var body: some View {
+        Text("This device has read-only access: it can look, but not ban or unban.")
     }
 }
 
@@ -308,7 +418,8 @@ struct CodeText: View {
     }
 }
 
-/// A support code, the way the suspended screen shows it.
+/// A support code, the way the suspended screen shows it. Always on one line: wrapped, the
+/// system hyphenates it, and it reads as another code.
 struct SupportCodeText: View {
     let ref: String
     var font: Font = .system(.body, design: .monospaced).weight(.medium)
@@ -316,11 +427,13 @@ struct SupportCodeText: View {
     var body: some View {
         Text(ref)
             .font(font)
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
             .accessibilityLabel(Text("Support code \(ref.map(String.init).joined(separator: " "))"))
     }
 }
 
-/// A small capsule label.
+/// A small capsule label. The colour is the background's: the text stays readable.
 struct Badge: View {
     let text: LocalizedStringKey
     var color: Color = .secondary
@@ -330,8 +443,8 @@ struct Badge: View {
             .font(.caption.weight(.semibold))
             .padding(.horizontal, 7)
             .padding(.vertical, 2)
-            .foregroundStyle(color)
-            .background(color.opacity(0.15), in: Capsule())
+            .foregroundStyle(.primary)
+            .background(color.opacity(0.22), in: Capsule())
     }
 }
 
@@ -347,6 +460,45 @@ struct WhenText: View {
     }
 }
 
+/// The layout of a list row that has a date: an icon, the content and, at the trailing edge,
+/// when it happened (with `extra` under it). At the accessibility text sizes a column for the
+/// date leaves the content a few characters per line, so the date goes under the content.
+struct DatedRow<Icon: View, Content: View, Extra: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let date: Date
+    @ViewBuilder let icon: () -> Icon
+    @ViewBuilder let content: () -> Content
+    @ViewBuilder let extra: () -> Extra
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            icon()
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 3) {
+                    content()
+                    WhenText(date: date)
+                    extra()
+                }
+            } else {
+                // Not a spacer after it: the stack would split the width between the two, and
+                // a note would wrap at half the row.
+                VStack(alignment: .leading, spacing: 3) { content() }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .trailing, spacing: 3) {
+                    WhenText(date: date)
+                    extra()
+                }
+            }
+        }
+    }
+}
+
+extension DatedRow where Extra == EmptyView {
+    init(date: Date, @ViewBuilder icon: @escaping () -> Icon, @ViewBuilder content: @escaping () -> Content) {
+        self.init(date: date, icon: icon, content: content, extra: { EmptyView() })
+    }
+}
+
 /// One check, in plain words: Blocked or Allowed, what the app was doing, and when. With
 /// `showsRef`, the device's support code too.
 struct CheckRow: View {
@@ -354,19 +506,16 @@ struct CheckRow: View {
     var showsRef = true
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+        DatedRow(date: check.createdAt) {
             Image(systemName: check.blocked ? "nosign" : "checkmark.circle")
                 .foregroundStyle(check.blocked ? .red : .green)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
-                headline
-                if showsRef, let ref = check.ref {
-                    SupportCodeText(ref: ref, font: .system(.subheadline, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                }
+        } content: {
+            headline
+            if showsRef, let ref = check.ref {
+                SupportCodeText(ref: ref, font: .system(.subheadline, design: .monospaced))
+                    .foregroundStyle(.secondary)
             }
-            Spacer()
-            WhenText(date: check.createdAt)
         }
         .accessibilityElement(children: .combine)
     }
@@ -396,29 +545,74 @@ struct BlockedDeviceRow: View {
     let device: DeviceActivity
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+        DatedRow(date: device.latest.createdAt) {
             Image(systemName: "nosign")
                 .foregroundStyle(.red)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
-                if let ref = device.latest.ref {
-                    SupportCodeText(ref: ref)
-                } else {
-                    Text("Blocked").fontWeight(.medium)
-                }
-                if let intent = CheckIntent.title(device.latest.intent) {
-                    intent.font(.caption).foregroundStyle(.secondary)
-                }
+        } content: {
+            if let ref = device.latest.ref {
+                SupportCodeText(ref: ref)
+            } else {
+                Text("Blocked").fontWeight(.medium)
             }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 3) {
-                WhenText(date: device.latest.createdAt)
-                if device.count > 1 {
-                    Text("\(device.count) checks").font(.caption).foregroundStyle(.secondary)
-                }
+            if let intent = CheckIntent.title(device.latest.intent) {
+                intent.font(.caption).foregroundStyle(.secondary)
+            }
+        } extra: {
+            if device.count > 1 {
+                Text("Blocked \(device.count) times").font(.caption).foregroundStyle(.secondary)
             }
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The arrow at the end of a search field that runs it. Its target is 44 points, as touch needs,
+/// while its layout keeps the glyph's size, so the row does not grow.
+struct GoButton: View {
+    let label: LocalizedStringKey
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "arrow.right.circle.fill")
+                .font(.title2)
+                // A target beyond the glyph's bounds: the row lays out the glyph alone.
+                .background {
+                    Color.clear
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(label)
+    }
+}
+
+extension View {
+    /// A chevron after a row that opens something. A Mac list draws none for a navigation link,
+    /// so nothing said the row could be clicked; iOS draws its own.
+    func opensDetail() -> some View {
+        #if os(macOS)
+        HStack {
+            self
+            Image(systemName: "chevron.right")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
+        }
+        #else
+        self
+        #endif
+    }
+
+    /// A section footer of a `List` (not a `Form`): the Mac draws it in bold, like a header.
+    func listFooter() -> some View {
+        #if os(macOS)
+        font(.footnote).fontWeight(.regular)
+        #else
+        self
+        #endif
     }
 }
 
@@ -450,12 +644,28 @@ struct ProminentRowButton<Label: View>: View {
 
     var body: some View {
         Button(action: action) {
-            label().frame(maxWidth: .infinity)
+            label()
+                .labelStyle(RowButtonLabelStyle())
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
         }
         .buttonStyle(.borderedProminent)
         .controlSize(.large)
         .listRowInsets(EdgeInsets())
         .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
+    }
+}
+
+/// Icon and title side by side, centred as one. A list's own label style gives the icon a
+/// leading column (the title ends up off centre) and tints it with the accent colour, which on
+/// a prominent button is the colour of the background.
+private struct RowButtonLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 8) {
+            configuration.icon
+            configuration.title
+        }
     }
 }
 

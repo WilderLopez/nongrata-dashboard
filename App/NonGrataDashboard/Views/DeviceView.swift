@@ -24,22 +24,31 @@ struct DeviceView: View {
     private var app: String? { session.currentApp?.name }
 
     var body: some View {
-        List {
+        Form {
             Section {
                 VStack(spacing: 8) {
                     SupportCodeText(ref: ref, font: .system(.largeTitle, design: .monospaced).weight(.semibold))
                         .textSelection(.enabled)
                     if let result {
                         let status = status(of: result)
-                        Label(status.title, systemImage: status.symbol)
+                        // Red reads well at this size and says "kept out"; green and orange do
+                        // not, so there the colour is the icon's alone.
+                        StatusLabel(title: status.title.foregroundStyle(status.color == .red ? Color.red : Color.primary),
+                                    systemImage: status.symbol, color: status.color)
                             .font(.headline)
-                            .foregroundStyle(status.color)
                         Text(status.detail)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
                         if status.isBlocked, let last = result.checks.first, let why = CheckRow.reason(last) {
-                            why.font(.caption).foregroundStyle(.secondary)
+                            why.font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        }
+                        if status.isBlocked, !status.isUnknown, session.currentApp?.enforce == false {
+                            StatusLabel(title: Text("Blocking is off: it is recorded as blocked, but it still gets in."),
+                                        systemImage: "eye.fill", color: .orange)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
                         }
                     } else if isLoading {
                         ProgressView()
@@ -47,11 +56,17 @@ struct DeviceView: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
+                // On the Mac a separator would start under the centred text, at mid width.
+                .listRowSeparator(.hidden)
             } footer: {
-                // The Worker keeps no identifier of a device it lets in, and the 8 characters
-                // of a support code are not the hash a ban needs.
-                if let result, session.canModify, action(for: result) == nil {
-                    Text("To ban it, find it by its install ID. A support code alone cannot ban a device.")
+                if let result {
+                    if !session.canModify {
+                        if action(for: result) != nil { ReadOnlyNote() }
+                    } else if action(for: result) == nil {
+                        // The Worker keeps no identifier of a device it lets in, and the 8
+                        // characters of a support code are not the hash a ban needs.
+                        Text("To ban it, find it by its install ID: your app can send it to your backend or logs. A support code alone cannot ban a device.")
+                    }
                 }
             }
             if let error {
@@ -62,16 +77,21 @@ struct DeviceView: View {
                 checksSection(result)
             }
         }
+        .formStyle(.grouped)
         .navigationTitle("Device")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .task(id: "\(app ?? "")#\(session.changeCount)") { await load() }
-        .refreshable { await load() }
-        .confirmationDialog("Unban this device?", isPresented: $isConfirmingUnban, titleVisibility: .visible) {
+        .refreshes { await load() }
+        .confirmationDialog("Unban device \(ref)?", isPresented: $isConfirmingUnban, titleVisibility: .visible) {
             Button("Unban") { Task { await unban() } }
         } message: {
-            Text("It gets back in the next time it opens the app.")
+            if isUnknown {
+                Text("If the code is wrong, nobody is unbanned. If it is right, the device gets back in the next time it opens the app.")
+            } else {
+                Text("It gets back in the next time it opens the app.")
+            }
         }
         .sheet(item: $banTarget) { BanSheet(session: session, target: $0) }
     }
@@ -88,6 +108,10 @@ struct DeviceView: View {
         return installHash == nil ? nil : .ban
     }
 
+    private var isUnknown: Bool {
+        result.map { status(of: $0).isUnknown } ?? false
+    }
+
     @ViewBuilder
     private func actionSection(_ action: Action) -> some View {
         Section {
@@ -95,9 +119,12 @@ struct DeviceView: View {
                 ProgressView().frame(maxWidth: .infinity)
             } else {
                 switch action {
+                case .unban where isUnknown:
+                    // Probably a mistyped code: not the screen's main action.
+                    Button("Unban Anyway…", systemImage: "lock.open") { isConfirmingUnban = true }
                 case .unban:
                     ProminentRowButton(action: { isConfirmingUnban = true }) {
-                        Label("Unban This Device", systemImage: "lock.open")
+                        Label("Unban This Device…", systemImage: "lock.open")
                     }
                 case .ban:
                     Button("Ban This Device…", systemImage: "nosign", role: .destructive) {
@@ -125,35 +152,45 @@ struct DeviceView: View {
     // MARK: Status
 
     private struct Status {
-        var title: LocalizedStringKey
+        var title: Text
         var symbol: String
         var color: Color
         var detail: LocalizedStringKey
         /// Something keeps it out (or would, in observation mode): Unban is the action.
         var isBlocked = false
         var isPendingUnban = false
+        /// Nothing with this support code was seen: most likely it was mistyped.
+        var isUnknown = false
     }
 
     private func status(of result: RefLookup) -> Status {
         func ago(_ date: Date) -> String { date.formatted(.relative(presentation: .named)) }
         switch DeviceStanding(lookup: result, installBan: installBan) {
         case .unbanPending:
-            return Status(title: "Unban pending", symbol: "clock.badge.checkmark", color: .orange,
+            return Status(title: Text("Unban pending"), symbol: "clock.badge.checkmark", color: .orange,
                           detail: "It gets back in the next time it opens the app.", isPendingUnban: true)
         case .unbanned(let at):
-            return Status(title: "Unbanned", symbol: "checkmark.circle.fill", color: .green,
+            return Status(title: Text("Unbanned"), symbol: "checkmark.circle.fill", color: .green,
                           detail: "The unban took effect \(ago(at)).")
         case .banned:
-            return Status(title: "Banned", symbol: "nosign", color: .red,
+            // One device: in Spanish not the plural of the list's name.
+            let banned = String(localized: "Banned (device status)", defaultValue: "Banned",
+                                comment: "Status of one device: it is banned")
+            return Status(title: Text(banned), symbol: "nosign", color: .red,
                           detail: "Blocked from the next time it opens the app.", isBlocked: true)
-        case .noActivity:
+        case .noActivity where installHash == nil:
             // Without its install ID nothing says it is free: Unban also clears Apple's flag.
-            return Status(title: "No recent activity", symbol: "questionmark.circle", color: .secondary,
-                          detail: "No checks in the last 30 days.", isBlocked: installHash == nil)
+            // But a code that opened nothing is most often a mistyped one.
+            return Status(title: Text("No recent activity"), symbol: "questionmark.circle", color: .secondary,
+                          detail: "No device with this code opened the app in the last 30 days. Check each character with the user before you unban.",
+                          isBlocked: true, isUnknown: true)
+        case .noActivity:
+            return Status(title: Text("No recent activity"), symbol: "questionmark.circle", color: .secondary,
+                          detail: "No device with this install ID has opened the app in the last 30 days. Check the ID before you ban it.")
         case .blocked(let lastAt):
-            return Status(title: "Blocked", symbol: "nosign", color: .red, detail: "Last blocked \(ago(lastAt)).", isBlocked: true)
+            return Status(title: Text("Blocked"), symbol: "nosign", color: .red, detail: "Last blocked \(ago(lastAt)).", isBlocked: true)
         case .allowed(let lastAt):
-            return Status(title: "Allowed", symbol: "checkmark.circle", color: .green, detail: "Last seen \(ago(lastAt)).")
+            return Status(title: Text("Allowed"), symbol: "checkmark.circle", color: .green, detail: "Last seen \(ago(lastAt)).")
         }
     }
 
@@ -188,6 +225,10 @@ struct DeviceView: View {
             _ = try await session.client.unban(request)
             actionError = nil
             session.noteChange()
+            // The button goes away and the status changes above it: say what happened.
+            AccessibilityNotification.Announcement(
+                String(localized: "Unbanned. It gets back in the next time it opens the app.")
+            ).post()
         } catch is CancellationError {
         } catch {
             actionError = ErrorText.message(for: error)

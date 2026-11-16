@@ -49,7 +49,7 @@ It talks only to your Worker. There is no account, no server of ours and no anal
   the whole device, or ban it when it was found by its install ID.
 - **Banned**: one row per device, by its support code, whatever the number of identifiers it is
   banned by; a ban the Worker cannot tie to a device (an account, say) has a row of its own. Plain
-  names for the kinds ("Device (idfv)", "Install", "iCloud account", "User ID"), "Automatic" for
+  names for the kinds ("Vendor ID (IDFV)", "Install ID", "iCloud account", "User ID"), "Automatic" for
   bans the Worker spread, search, filters and swipe to unban: a device's row unbans the whole
   device. Devices unbanned by support code show on top until their next check: their automatic
   bans leave the list with the unban, and they get back in on that check.

@@ -9,6 +9,7 @@ import SwiftUI
 struct BansView: View {
     let session: WorkerSession
 
+    @Environment(AppModel.self) private var model
     @State private var kind: IdentifierKind?
     @State private var reason: BanReason?
     @State private var search = ""
@@ -18,6 +19,8 @@ struct BansView: View {
     @State private var selected: BanGroup?
     @State private var unbanTarget: UnbanTarget?
     @State private var unbanError: String?
+    /// Where the details sheet asked to go, once it has closed.
+    @State private var afterDetails: Destination?
 
     private var app: String? { session.currentApp?.name }
 
@@ -54,12 +57,16 @@ struct BansView: View {
                             } label: {
                                 Label { SupportCodeText(ref: unban.ref) } icon: { Image(systemName: "clock.badge.checkmark") }
                             }
+                            .opensDetail()
+                        }
+                        .contextMenu {
+                            Button("Copy Support Code", systemImage: "doc.on.doc") { Clipboard.copy(unban.ref) }
                         }
                     }
                 } header: {
-                    Text("Unbanned, waiting for their next check")
+                    Text("Unban pending")
                 } footer: {
-                    Text("Each gets back in the next time it opens the app.")
+                    Text("Each of these devices gets back in the next time it opens the app.").listFooter()
                 }
             }
             Section {
@@ -76,12 +83,40 @@ struct BansView: View {
                                 .tint(.green)
                         }
                     }
+                    // A swipe needs a trackpad on the Mac: the same and more on a right click.
+                    .contextMenu {
+                        if session.canModify {
+                            Button("Unban…", systemImage: "lock.open") { unbanTarget = .row(group) }
+                        }
+                        if let ref = group.ref {
+                            Button("Copy Support Code", systemImage: "doc.on.doc") { Clipboard.copy(ref) }
+                        } else {
+                            Button("Copy Hash", systemImage: "doc.on.doc") { Clipboard.copy(group.newest.hash) }
+                        }
+                    }
                 }
-                PaginationFooter(paginator: paginator)
+                // Without an app there is nothing to ask for: the overlay says why.
+                if app != nil { PaginationFooter(paginator: paginator) }
+            } header: {
+                // A forgotten filter would make a banned device look unbanned.
+                if isFiltering {
+                    HStack {
+                        Text("Filtered list")
+                        Spacer()
+                        Button("Show All") {
+                            kind = nil
+                            reason = nil
+                        }
+                        .font(.footnote)
+                    }
+                    .textCase(nil)
+                }
             }
         }
         .overlay {
-            if paginator.isKnownEmpty {
+            if app == nil {
+                AppsUnavailableView(session: session)
+            } else if paginator.isKnownEmpty {
                 if isFiltering {
                     ContentUnavailableView("No Matches", systemImage: "line.3.horizontal.decrease.circle",
                                            description: Text("Nothing matches these filters."))
@@ -92,7 +127,7 @@ struct BansView: View {
                 ContentUnavailableView.search(text: search)
             }
         }
-        .searchable(text: $search, prompt: Text("Note, support code or hash"))
+        .searchable(text: $search, prompt: Text("Code, note or hash"))
         .navigationTitle(session.hasSeveralApps && session.currentApp != nil
                          ? String(localized: "Banned · \(session.currentApp!.name)") : String(localized: "Banned"))
         .appSwitcher(session)
@@ -110,6 +145,7 @@ struct BansView: View {
                 } label: {
                     Label("Filter", systemImage: isFiltering ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
                 }
+                .accessibilityValue(isFiltering ? Text("On") : Text("Off"))
             }
             if session.canModify {
                 ToolbarItem(placement: .primaryAction) {
@@ -127,12 +163,18 @@ struct BansView: View {
             }
         }
         .task(id: FilterKey(app: app, change: session.changeCount)) { await loadPending() }
-        .refreshable {
+        .refreshes {
+            guard app != nil else {
+                await session.loadApps(force: true)
+                return
+            }
             await paginator.reload()
             await loadPending()
         }
         .sheet(isPresented: $isBanning) { BanSheet(session: session) }
-        .sheet(item: $selected) { BanDetailSheet(session: session, group: $0) }
+        .sheet(item: $selected, onDismiss: showAfterDetails) { group in
+            BanDetailSheet(session: session, group: group) { afterDetails = $0 }
+        }
         .confirmationDialog(Unbanning.title(unbanTarget, app: app),
                             isPresented: Binding(get: { unbanTarget != nil }, set: { if !$0 { unbanTarget = nil } }),
                             titleVisibility: .visible, presenting: unbanTarget) { target in
@@ -141,6 +183,8 @@ struct BansView: View {
                     do {
                         _ = try await Unbanning.run(target, in: session)
                     } catch is CancellationError {
+                    } catch SigningKeyError.authenticationFailed {
+                        // Face ID or Touch ID was cancelled: nothing was sent, nothing to report.
                     } catch {
                         unbanError = ErrorText.message(for: error)
                     }
@@ -154,6 +198,13 @@ struct BansView: View {
         } message: {
             Text(unbanError ?? "")
         }
+    }
+
+    /// Pushed once the sheet is gone: pushing under a sheet that is closing can be dropped.
+    private func showAfterDetails() {
+        guard let destination = afterDetails else { return }
+        afterDetails = nil
+        model.path.append(destination)
     }
 
     /// A hint, not the list: when it fails the section just stays away.
@@ -173,61 +224,70 @@ private struct BanRow: View {
     let group: BanGroup
     var isUnbanPending = false
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+        // At the accessibility text sizes the badge goes under the title and the note is whole.
+        let titleLayout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+        DatedRow(date: group.newest.createdAt) {
             Image(systemName: group.isDevice ? "iphone" : group.newest.kind.symbol)
                 .foregroundStyle(.secondary)
                 .frame(width: 24)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(alignment: .firstTextBaseline) {
-                    if let ref = group.ref {
-                        SupportCodeText(ref: ref)
-                            .foregroundStyle(group.isAutomatic ? .secondary : .primary)
-                    } else {
-                        Text(group.newest.kind.title)
-                            .fontWeight(.medium)
-                            .foregroundStyle(group.isAutomatic ? .secondary : .primary)
-                    }
-                    if isUnbanPending {
-                        Badge(text: "Unban pending", color: .orange)
-                    } else if group.isAutomatic {
-                        Badge(text: "Automatic", color: .purple)
-                    }
-                }
-                if let note = group.note {
-                    Text(note)
-                        .font(.subheadline)
-                        .lineLimit(2)
-                }
-                if group.isDevice {
-                    kinds
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+        } content: {
+            titleLayout {
+                if let ref = group.ref {
+                    SupportCodeText(ref: ref)
+                        .foregroundStyle(group.isAutomatic ? .secondary : .primary)
                 } else {
-                    Text(verbatim: "\(group.newest.hash.prefix(12))…")
-                        .font(.system(.caption, design: .monospaced))
-                        .foregroundStyle(.tertiary)
+                    Text(group.newest.kind.title)
+                        .fontWeight(.medium)
+                        .foregroundStyle(group.isAutomatic ? .secondary : .primary)
+                }
+                if isUnbanPending {
+                    Badge(text: "Unban pending", color: .orange)
+                } else if group.isAutomatic {
+                    Badge(text: "Automatic", color: .purple)
                 }
             }
-            Spacer()
-            WhenText(date: group.newest.createdAt)
+            if let note = group.note {
+                Text(note)
+                    .font(.subheadline)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+            }
+            if group.isDevice {
+                kinds
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                // Only tells two rows of the same type apart by eye: read aloud it is noise.
+                Text(verbatim: "\(group.newest.hash.prefix(12))…")
+                    .font(.system(.caption, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
         }
+        // It opens its details, like the rows of Home and Activity: say so the same way.
+        .withChevron()
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 
-    /// "Device (idfv), Install, iCloud account", as one text so it wraps like a sentence.
+    /// "Vendor ID (IDFV), Install ID, iCloud account", as one text so it wraps like a sentence.
     private var kinds: Text {
         group.kinds.dropFirst().reduce(Text(group.kinds[0].title)) { $0 + Text(verbatim: ", ") + Text($1.title) }
     }
 }
 
-/// One row in full: the device and each of its bans (what it is, why, since when), and the way
-/// out.
+/// One row in full: what the row is, why and since when, the way out, and each of its bans
+/// (what it is, why, since when), the ones an administrator added first.
 private struct BanDetailSheet: View {
     let session: WorkerSession
     let group: BanGroup
+    /// Goes to a screen once the sheet has closed.
+    let show: (Destination) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var isConfirming = false
@@ -237,17 +297,43 @@ private struct BanDetailSheet: View {
 
     private var target: UnbanTarget { .row(group) }
 
+    /// The note and the dates that explain a ban come from an administrator: the Worker's
+    /// automatic bans repeat the same footer.
+    private var bans: [Ban] {
+        group.bans.filter { $0.reason == .manual } + group.bans.filter { $0.reason != .manual }
+    }
+
     var body: some View {
         NavigationStack {
             Form {
-                // A device has a ban per identifier below: its one action stays on top.
+                // A device has a ban per identifier below: what support needs, and its one
+                // action, stay on top.
                 if let ref = group.ref {
                     Section {
                         LabeledContent("Support code") { SupportCodeText(ref: ref).textSelection(.enabled) }
+                        if let note = group.note {
+                            LabeledContent("Note", value: note)
+                        }
+                        if let since = group.bans.map(\.createdAt).min() {
+                            LabeledContent("Since") { Text(since, format: .dateTime.day().month().year().hour().minute()) }
+                        }
+                        Button {
+                            dismiss()
+                            show(.device(ref: ref, installHash: group.bans.first { $0.kind == .install }?.hash))
+                        } label: {
+                            Label("Recent checks", systemImage: "clock.arrow.circlepath")
+                                .withChevron()
+                                .contentShape(Rectangle())
+                        }
+                        .tint(.primary)
+                        #if os(macOS)
+                        // A row, not a push button.
+                        .buttonStyle(.plain)
+                        #endif
                     }
                     unbanSection
                 }
-                ForEach(group.bans) { ban in
+                ForEach(bans) { ban in
                     Section {
                         LabeledContent("Type") { KindValue(kind: ban.kind) }
                         LabeledContent("Origin") { Text(ban.reason.title) }
@@ -294,14 +380,21 @@ private struct BanDetailSheet: View {
         if session.canModify {
             Section {
                 if let outcome {
-                    Label(outcome, systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                    StatusLabel(title: Text(outcome), systemImage: "checkmark.circle.fill", color: .green)
                 } else if isWorking {
                     ProgressView().frame(maxWidth: .infinity)
+                } else if group.isDevice {
+                    // The same button as on the device's screen.
+                    ProminentRowButton(action: { isConfirming = true }) {
+                        Label("Unban This Device…", systemImage: "lock.open")
+                    }
                 } else {
                     Button("Unban…", systemImage: "lock.open") { isConfirming = true }
                 }
                 if let error { ErrorBanner(message: error) }
             }
+        } else {
+            Section {} footer: { ReadOnlyNote() }
         }
     }
 
@@ -314,6 +407,25 @@ private struct BanDetailSheet: View {
         } catch is CancellationError {
         } catch {
             self.error = ErrorText.message(for: error)
+        }
+    }
+}
+
+private extension View {
+    /// The chevron of a row that opens something, for a row that is a button: a list draws one
+    /// only for a navigation link, and on the Mac not even there.
+    func withChevron() -> some View {
+        HStack {
+            // Not a spacer: one would take half the width a row's own spacer leaves.
+            frame(maxWidth: .infinity, alignment: .leading)
+            Image(systemName: "chevron.right")
+                #if os(macOS)
+                .font(.caption.weight(.semibold))
+                #else
+                .font(.footnote.weight(.semibold))
+                #endif
+                .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
         }
     }
 }
