@@ -139,6 +139,13 @@ make check    # no private terms, vectors in sync, tests, build
 any term listed in a local, git-ignored `.public-terms` file (one per line). Use it to keep your
 Team ID, bundle ID or Worker address out of the repo.
 
+### Archiving for App Store Connect
+
+`make archive` (or `archive-ios`, `archive-macos`) builds signed Release archives and exports an
+`.ipa` and a `.pkg` under `build/Export`, with the options in `App/Config/ExportOptions.plist`.
+It uploads nothing. The version is `MARKETING_VERSION` in `App/project.yml`; `make archive
+BUILD=2` sets the build number.
+
 ### Trying it without pairing
 
 - **Sample data**: "Explore Sample Data" on the first screen.
@@ -154,6 +161,8 @@ Team ID, bundle ID or Worker address out of the repo.
 | `App/` | The SwiftUI app (`project.yml` for XcodeGen, `Config/` for signing values). |
 | `App/Icon/AppIcon.svg` | The icon source; `make icon` renders the PNGs. |
 | `scripts/` | `check-public.sh`, `check-vectors.sh` and `render-icon.sh`. |
+| `metadata/` | The App Store listing, in English and Spanish, in the layout `asc metadata` reads. |
+| `PRIVACY.md` | The privacy policy: the app collects nothing. |
 
 The signature tests read NonGrata's own `spec/device-signature-vectors.json`, the file the
 Worker's tests read too, copied into the package as a test resource. `make vectors` (part of

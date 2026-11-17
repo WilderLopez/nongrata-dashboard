@@ -30,6 +30,9 @@ targets:
       properties:
         CFBundleDisplayName: NonGrata
         CFBundleDevelopmentRegion: en
+        # XcodeGen would write 1.0 and 1 here: the version comes from the build settings below.
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.developer-tools
         NSCameraUsageDescription: The camera scans the pairing QR code that the NonGrata command line shows.
         NSFaceIDUsageDescription: Face ID protects the key that signs your requests to your Worker.
@@ -44,7 +47,7 @@ targets:
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
-        NonGrataDebugWorkerURL: $(DASHBOARD_DEBUG_WORKER_URL)
+        NonGrataDebugWorkerURL: $(NONGRATA_DEBUG_WORKER_URL)
     settings:
       base:
         PRODUCT_NAME: NonGrataDashboard
@@ -59,10 +62,16 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         SUPPORTS_MACCATALYST: NO
         SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
-        MARKETING_VERSION: "0.1.0"
+        MARKETING_VERSION: "1.0.0"
         CURRENT_PROJECT_VERSION: "1"
         ENABLE_HARDENED_RUNTIME[sdk=macosx*]: YES
         CODE_SIGN_ENTITLEMENTS[sdk=macosx*]: NonGrataDashboard/Resources/NonGrataDashboard-macOS.entitlements
+      configs:
+        # The debug Worker address of Local.xcconfig stays out of the Info.plist of a release build.
+        Debug:
+          NONGRATA_DEBUG_WORKER_URL: $(DASHBOARD_DEBUG_WORKER_URL)
+        Release:
+          NONGRATA_DEBUG_WORKER_URL: ""
 schemes:
   NonGrataDashboard:
     build:
