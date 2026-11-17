@@ -13,14 +13,68 @@ what was blocked lately.
 It talks only to your Worker. There is no account, no server of ours and no analytics.
 
 > **Status: first version.** Pairing follows NonGrata's
-> [DEVICE-PAIRING.md](https://github.com/WilderLopez/nongrata/blob/main/docs/DEVICE-PAIRING.md).
-> It needs a Worker version that supports pairing, which is **not released yet**. Until then you
-> can try every screen with the sample data, and debug builds can connect with the Worker's admin
-> token.
+> [DEVICE-PAIRING.md](https://github.com/WilderLopez/nongrata/blob/main/docs/DEVICE-PAIRING.md)
+> and needs a Worker deployed from NonGrata's current `main`. Without a Worker, every screen can
+> be tried with the sample data.
 
 ## Screenshots
 
 *Coming soon.*
+
+## Set up from scratch
+
+Three steps: a Worker, the app, and pairing the two.
+
+### 1. Deploy a Worker
+
+Skip this if your app already has a NonGrata Worker. Otherwise follow step 1 of NonGrata's
+[Quick start](https://github.com/WilderLopez/nongrata#quick-start): it creates the database, sets
+the secrets and deploys. Two values it leaves to you:
+
+- `ADMIN_TOKEN` is a password you make up. `openssl rand -base64 32` gives a good one. Keep it:
+  step 3 needs it.
+- `namespace_id` in `wrangler.jsonc` is a whole number that no other rate limiter in your
+  Cloudflare account uses, for example `1001`.
+
+A Worker deployed before pairing existed needs the newer migrations and a new deploy: run the
+`d1 migrations apply` and `deploy` commands of that Quick start again.
+
+### 2. Build the app
+
+You need Xcode 16 or later and [XcodeGen](https://github.com/yonaskolb/XcodeGen)
+(`brew install xcodegen`). From a checkout of this repo:
+
+```sh
+cp App/Config/Local.example.xcconfig App/Config/Local.xcconfig   # git ignores it
+# In Local.xcconfig: your Team ID and a bundle ID your team can register.
+make generate                     # creates App/NonGrataDashboard.xcodeproj with XcodeGen
+open App/NonGrataDashboard.xcodeproj
+```
+
+In Xcode, choose your Mac or your iPhone and run.
+
+### 3. Pair the app with the Worker
+
+In your NonGrata checkout, with the Worker's address and the `ADMIN_TOKEN` of step 1:
+
+```sh
+export NONGRATA_URL=https://nongrata-<your-app>.<your-subdomain>.workers.dev
+export NONGRATA_ADMIN_TOKEN=<your ADMIN_TOKEN>
+pnpm ng pair app=<your-app> role=admin label="My Mac"
+```
+
+The terminal shows a QR code and a link, and waits. In the app, choose **Connect Your Worker**:
+
+- **iPhone or iPad**: Scan QR Code.
+- **Mac**: copy the link the terminal prints (`nongrata://pair?…`) and paste it. Opening the link
+  does the same.
+
+The app shows the Worker's address. Check that it is yours and choose **Pair This Device**. The
+app and the terminal now show a 6-digit code: if both are the same, answer `y` in the terminal,
+and the app opens on your Worker.
+
+The link works once, for 10 minutes. Run the command again for each device; `role=read` pairs one
+that can look but not change anything.
 
 ## How it works
 
@@ -49,8 +103,8 @@ It talks only to your Worker. There is no account, no server of ours and no anal
   the whole device, or ban it when it was found by its install ID.
 - **Banned**: one row per device, by its support code, whatever the number of identifiers it is
   banned by; a ban the Worker cannot tie to a device (an account, say) has a row of its own. Plain
-  names for the kinds ("Vendor ID (IDFV)", "Install ID", "iCloud account", "User ID"), "Automatic" for
-  bans the Worker spread, search, filters and swipe to unban: a device's row unbans the whole
+  names for the kinds ("Vendor ID (IDFV)", "Install ID", "iCloud account", "User ID"), "Automatic"
+  for bans the Worker spread, search, filters and swipe to unban: a device's row unbans the whole
   device. Devices unbanned by support code show on top until their next check: their automatic
   bans leave the list with the unban, and they get back in on that check.
 - **Look up an identifier**: a value from your backend or logs, or its hash; then ban or unban it.
@@ -67,16 +121,9 @@ It talks only to your Worker. There is no account, no server of ours and no anal
 
 - Xcode with Swift 6 (Xcode 16 or later) and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 - iOS 17, iPadOS 17 or macOS 14. On a Mac, Apple silicon or a T2 chip (for the Secure Enclave).
-- A NonGrata Worker that supports pairing (not released yet), or the sample data.
+- A NonGrata Worker deployed from NonGrata's current `main` (it has pairing), or the sample data.
 
-## Build
-
-```sh
-cp App/Config/Local.example.xcconfig App/Config/Local.xcconfig   # git ignores it
-# Fill in your Team ID and a bundle ID your team can register.
-make generate                     # creates App/NonGrataDashboard.xcodeproj with XcodeGen
-open App/NonGrataDashboard.xcodeproj
-```
+## Development
 
 Without `Local.xcconfig` the project still builds, unsigned. A signed build is needed to use the
 Keychain and the Secure Enclave; the iOS Simulator has no Secure Enclave, so debug builds there
@@ -92,7 +139,7 @@ make check    # no private terms, vectors in sync, tests, build
 any term listed in a local, git-ignored `.public-terms` file (one per line). Use it to keep your
 Team ID, bundle ID or Worker address out of the repo.
 
-### Trying it before pairing is released
+### Trying it without pairing
 
 - **Sample data**: "Explore Sample Data" on the first screen.
 - **Debug builds only**: Connect a Worker → "Connect With Admin Token". The token can do
