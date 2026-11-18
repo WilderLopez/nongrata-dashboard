@@ -6,6 +6,7 @@ import SwiftUI
 /// Everyone banned in the current app, newest first, with infinite scroll: one row per device,
 /// whatever the number of identifiers it is banned by, and one per ban the Worker cannot tie to
 /// a device. Above them, the devices unbanned by support code that have not opened the app since.
+/// A device banned that has not been blocked yet says so: a ban waits for the device's next check.
 struct BansView: View {
     let session: WorkerSession
 
@@ -15,6 +16,8 @@ struct BansView: View {
     @State private var search = ""
     @State private var paginator = Paginator<Ban> { _ in Page(app: "", items: [], nextCursor: nil) }
     @State private var pending: [PendingUnban] = []
+    /// By row, for the rows whose bans alone do not tell whether the device was blocked since.
+    @State private var deliveries: [String: BanDelivery] = [:]
     @State private var isBanning = false
     @State private var selected: BanGroup?
     @State private var unbanTarget: UnbanTarget?
@@ -32,6 +35,24 @@ struct BansView: View {
     }
 
     private var isFiltering: Bool { kind != nil || reason != nil }
+
+    /// The rows only the device's checks can tell about, and since when: asked again when a page
+    /// or a change brings another.
+    private struct DeliveryKey: Hashable {
+        var app: String?
+        var change: Int
+        var open: [String: Date]
+    }
+
+    private var deliveryKey: DeliveryKey {
+        let open = paginator.items.groupedByDevice().filter { $0.settledDelivery == nil }
+        return DeliveryKey(app: app, change: session.changeCount,
+                           open: Dictionary(open.map { ($0.id, $0.bannedSince) }, uniquingKeysWith: { first, _ in first }))
+    }
+
+    private func delivery(of group: BanGroup) -> BanDelivery? {
+        group.settledDelivery ?? deliveries[group.id]
+    }
 
     /// The bans of one device may come in different pages: the rows are regrouped as they load.
     /// The Worker has no text search, so the search field filters the loaded pages; the list's
@@ -73,7 +94,8 @@ struct BansView: View {
                 ForEach(visible) { group in
                     Button { selected = group } label: {
                         // Unbanned by support code alone, its manual ban stays until its next check.
-                        BanRow(group: group, isUnbanPending: pending.contains { $0.ref == group.ref })
+                        BanRow(group: group, isUnbanPending: pending.contains { $0.ref == group.ref },
+                               delivery: delivery(of: group), isObserving: session.currentApp?.enforce == false)
                     }
                     .buttonStyle(.plain)
                     .onAppear { Task { await paginator.loadMoreIfNeeded(after: group.bans[group.bans.count - 1]) } }
@@ -163,6 +185,7 @@ struct BansView: View {
             }
         }
         .task(id: FilterKey(app: app, change: session.changeCount)) { await loadPending() }
+        .task(id: deliveryKey) { await loadDeliveries() }
         .refreshes {
             guard app != nil else {
                 await session.loadApps(force: true)
@@ -170,10 +193,11 @@ struct BansView: View {
             }
             await paginator.reload()
             await loadPending()
+            await loadDeliveries()
         }
         .sheet(isPresented: $isBanning) { BanSheet(session: session) }
         .sheet(item: $selected, onDismiss: showAfterDetails) { group in
-            BanDetailSheet(session: session, group: group) { afterDetails = $0 }
+            BanDetailSheet(session: session, group: group, delivery: delivery(of: group)) { afterDetails = $0 }
         }
         .confirmationDialog(Unbanning.title(unbanTarget, app: app),
                             isPresented: Binding(get: { unbanTarget != nil }, set: { if !$0 { unbanTarget = nil } }),
@@ -217,12 +241,31 @@ struct BansView: View {
             pending = []
         }
     }
+
+    /// A hint too: when it fails the rows say nothing about it.
+    private func loadDeliveries() async {
+        guard let app else { return }
+        let groups = paginator.items.groupedByDevice()
+        guard groups.contains(where: { $0.settledDelivery == nil }) else {
+            deliveries = [:]
+            return
+        }
+        do {
+            deliveries = try await session.client.banDeliveries(app: app, groups: groups)
+        } catch is CancellationError {
+        } catch {
+            deliveries = [:]
+        }
+    }
 }
 
 /// A device by its support code and the kinds it is banned by, or a lone ban by its kind.
 private struct BanRow: View {
     let group: BanGroup
     var isUnbanPending = false
+    var delivery: BanDelivery?
+    /// Blocking is off: a banned device is recorded, not kept out.
+    var isObserving = false
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -248,6 +291,9 @@ private struct BanRow: View {
                 }
                 if isUnbanPending {
                     Badge(text: "Unban pending", color: .orange)
+                } else if delivery == .pending {
+                    // The ban is made; the device learns of it on its next check.
+                    Badge(text: isObserving ? "Not seen yet" : "Ban pending", color: .orange)
                 } else if group.isAutomatic {
                     Badge(text: "Automatic", color: .purple)
                 }
@@ -286,6 +332,7 @@ private struct BanRow: View {
 private struct BanDetailSheet: View {
     let session: WorkerSession
     let group: BanGroup
+    var delivery: BanDelivery?
     /// Goes to a screen once the sheet has closed.
     let show: (Destination) -> Void
 
@@ -296,6 +343,25 @@ private struct BanDetailSheet: View {
     @State private var error: String?
 
     private var target: UnbanTarget { .row(group) }
+    private var isObserving: Bool { session.currentApp?.enforce == false }
+
+    /// Whether the ban reached the device, in a word and in a sentence. Nothing when the checks
+    /// the Worker keeps cannot tell.
+    private var status: (title: LocalizedStringKey, detail: String)? {
+        switch delivery {
+        case .applied(let at):
+            let when = at.formatted(.dateTime.day().month().year().hour().minute())
+            return isObserving
+                ? ("Would have been blocked", String(localized: "Blocking is off: this device was recorded as blocked on \(when), but it got in."))
+                : ("Applied", String(localized: "This device was blocked on \(when)."))
+        case .pending:
+            return isObserving
+                ? ("Not seen yet", String(localized: "This device has not checked in since the ban. Blocking is off, so it will only be recorded as blocked."))
+                : ("Pending", String(localized: "This device has not checked in since the ban. It is blocked the next time it opens the app; an app left open can take a few hours to check again."))
+        case .unknown, .noDevice, nil:
+            return nil
+        }
+    }
 
     /// The note and the dates that explain a ban come from an administrator: the Worker's
     /// automatic bans repeat the same footer.
@@ -314,8 +380,9 @@ private struct BanDetailSheet: View {
                         if let note = group.note {
                             LabeledContent("Note", value: note)
                         }
-                        if let since = group.bans.map(\.createdAt).min() {
-                            LabeledContent("Since") { Text(since, format: .dateTime.day().month().year().hour().minute()) }
+                        LabeledContent("Since") { Text(group.bannedSince, format: .dateTime.day().month().year().hour().minute()) }
+                        if let status {
+                            LabeledContent("Status") { Text(status.title) }
                         }
                         Button {
                             dismiss()
@@ -330,6 +397,8 @@ private struct BanDetailSheet: View {
                         // A row, not a push button.
                         .buttonStyle(.plain)
                         #endif
+                    } footer: {
+                        if let status { Text(status.detail) }
                     }
                     unbanSection
                 }
@@ -346,7 +415,12 @@ private struct BanDetailSheet: View {
                             Button("Copy Hash", systemImage: "doc.on.doc") { Clipboard.copy(ban.hash) }
                         }
                     } footer: {
-                        Text(ban.reason.explanation)
+                        if delivery == .noDevice, !isObserving {
+                            // No device to wait for: the ones it blocks show up on their own.
+                            Text("Added by an administrator. It blocks any device that carries this identifier, on its next check; each one then gets a row of its own, marked Automatic.")
+                        } else {
+                            Text(ban.reason.explanation)
+                        }
                     }
                 }
                 if !group.isDevice { unbanSection }

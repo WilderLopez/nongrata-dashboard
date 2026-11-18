@@ -23,21 +23,21 @@ It talks only to your Worker. There is no account, no server of ours and no anal
 
 ## Set up from scratch
 
-Three steps: a Worker, the app, and pairing the two.
+Three steps: a Worker, the app, and pairing the two. NonGrata's
+[Dashboard setup guide](https://github.com/WilderLopez/nongrata/blob/main/docs/DASHBOARD-SETUP.md)
+([en español](https://github.com/WilderLopez/nongrata/blob/main/docs/es/CONFIGURAR-DASHBOARD.md))
+has every command of steps 1 and 3, and what to do when one fails.
 
 ### 1. Deploy a Worker
 
-Skip this if your app already has a NonGrata Worker. Otherwise follow step 1 of NonGrata's
-[Quick start](https://github.com/WilderLopez/nongrata#quick-start): it creates the database, sets
-the secrets and deploys. Two values it leaves to you:
+Follow [step 1 of the guide](https://github.com/WilderLopez/nongrata/blob/main/docs/DASHBOARD-SETUP.md#1-deploy-the-worker):
+it creates the database, sets the secrets and deploys. Keep the `ADMIN_TOKEN` you choose there:
+step 3 needs it.
 
-- `ADMIN_TOKEN` is a password you make up. `openssl rand -base64 32` gives a good one. Keep it:
-  step 3 needs it.
-- `namespace_id` in `wrangler.jsonc` is a whole number that no other rate limiter in your
-  Cloudflare account uses, for example `1001`.
-
-A Worker deployed before pairing existed needs the newer migrations and a new deploy: run the
-`d1 migrations apply` and `deploy` commands of that Quick start again.
+Your app already has a NonGrata Worker? One deployed before pairing existed needs the newer
+migrations and a new deploy
+([1.4](https://github.com/WilderLopez/nongrata/blob/main/docs/DASHBOARD-SETUP.md#14-a-worker-deployed-before-pairing-existed));
+any other is ready.
 
 ### 2. Build the app
 
@@ -76,6 +76,10 @@ and the app opens on your Worker.
 The link works once, for 10 minutes. Run the command again for each device; `role=read` pairs one
 that can look but not change anything.
 
+More in the guide's [step 3](https://github.com/WilderLopez/nongrata/blob/main/docs/DASHBOARD-SETUP.md#3-pair-the-app-with-the-worker):
+checking the pairing from the terminal, revoking a device, and
+[what to do if something goes wrong](https://github.com/WilderLopez/nongrata/blob/main/docs/DASHBOARD-SETUP.md#if-something-goes-wrong).
+
 ## How it works
 
 - **Pairing, once per Worker.** On your computer, `pnpm ng pair` shows a QR code. The app scans
@@ -106,7 +110,9 @@ that can look but not change anything.
   names for the kinds ("Vendor ID (IDFV)", "Install ID", "iCloud account", "User ID"), "Automatic"
   for bans the Worker spread, search, filters and swipe to unban: a device's row unbans the whole
   device. Devices unbanned by support code show on top until their next check: their automatic
-  bans leave the list with the unban, and they get back in on that check.
+  bans leave the list with the unban, and they get back in on that check. A ban waits for the
+  device's next check too: until the Worker has blocked it, its row says "Ban pending", and its
+  details say when it was blocked.
 - **Look up an identifier**: a value from your backend or logs, or its hash; then ban or unban it.
 - **Activity**: blocked devices, all checks, and the changes administrators made.
 - **Settings**: the Worker and its apps, this device's access, the paired devices (with revoke and

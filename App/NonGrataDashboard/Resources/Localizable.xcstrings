@@ -131,6 +131,16 @@
         }
       }
     },
+    "Added by an administrator. It blocks any device that carries this identifier, on its next check; each one then gets a row of its own, marked Automatic.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadido por un administrador. Bloquea a cualquier dispositivo que lleve este identificador, en su siguiente comprobación; cada uno aparece entonces en su propia fila, marcada como Automático."
+          }
+        }
+      }
+    },
     "Added by the Worker because a blocked device carried this identifier.": {
       "localizations": {
         "es": {
@@ -291,6 +301,16 @@
         }
       }
     },
+    "Applied": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aplicado"
+          }
+        }
+      }
+    },
     "Approve it there only if both codes match. If they differ, answer no: someone else may have used your pairing link.": {
       "localizations": {
         "es": {
@@ -383,6 +403,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Banear en %@"
+          }
+        }
+      }
+    },
+    "Ban pending": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baneo pendiente"
           }
         }
       }
@@ -617,6 +647,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bloqueo desactivado: se registra como bloqueado, pero sigue entrando."
+          }
+        }
+      }
+    },
+    "Blocking is off: this device was recorded as blocked on %@, but it got in.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bloqueo desactivado: este dispositivo se registró como bloqueado el %@, pero entró."
           }
         }
       }
@@ -1661,6 +1701,16 @@
         }
       }
     },
+    "Not seen yet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no visto"
+          }
+        }
+      }
+    },
     "Note": {
       "localizations": {
         "es": {
@@ -1867,6 +1917,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pegar el enlace"
+          }
+        }
+      }
+    },
+    "Pending": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pendiente"
           }
         }
       }
@@ -2164,6 +2224,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Empezar de nuevo"
+          }
+        }
+      }
+    },
+    "Status": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estado"
           }
         }
       }
@@ -2534,6 +2604,26 @@
         }
       }
     },
+    "This device has not checked in since the ban. Blocking is off, so it will only be recorded as blocked.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este dispositivo no ha hecho ninguna comprobación desde el baneo. El bloqueo está desactivado, así que solo se registrará como bloqueado."
+          }
+        }
+      }
+    },
+    "This device has not checked in since the ban. It is blocked the next time it opens the app; an app left open can take a few hours to check again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este dispositivo no ha hecho ninguna comprobación desde el baneo. Queda bloqueado la próxima vez que abra la app; una app que se quedó abierta puede tardar unas horas en volver a comprobar."
+          }
+        }
+      }
+    },
     "This device has read-only access. To ban or unban, ask an administrator to pair it again as admin.": {
       "localizations": {
         "es": {
@@ -2570,6 +2660,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Este dispositivo ya tiene acceso a %@."
+          }
+        }
+      }
+    },
+    "This device was blocked on %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este dispositivo quedó bloqueado el %@."
           }
         }
       }
@@ -3100,6 +3200,16 @@
         }
       }
     },
+    "Would have been blocked": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se habría bloqueado"
+          }
+        }
+      }
+    },
     "You are about to pair with": {
       "localizations": {
         "es": {
@@ -3126,6 +3236,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "cambiar tu lista de baneos"
+          }
+        }
+      }
+    },
+    "checking again": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "al volver a comprobar"
           }
         }
       }

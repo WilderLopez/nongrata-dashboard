@@ -273,6 +273,8 @@ enum CheckIntent {
         case "foreground": return Text("returning to the app")
         case "login": return Text("signing in")
         case "signup": return Text("signing up")
+        // The app asked again on its own, without any of the above.
+        case "refresh": return Text("checking again")
         default: return Text(verbatim: raw)
         }
     }
