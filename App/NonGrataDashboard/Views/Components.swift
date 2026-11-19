@@ -569,6 +569,58 @@ struct BlockedDeviceRow: View {
     }
 }
 
+/// One of an account's devices: its support code, how its last check went, and when the account
+/// was last seen on it.
+struct LinkedDeviceRow: View {
+    let device: LinkedDevice
+    /// Blocking is off: a blocked check was let in.
+    var isObserving = false
+
+    var body: some View {
+        DatedRow(date: device.lastSeen) {
+            Image(systemName: device.blocked.map { $0 ? "nosign" : "checkmark.circle" } ?? "questionmark.circle")
+                .foregroundStyle(device.blocked.map { $0 ? Color.red : Color.green } ?? Color.secondary)
+                .accessibilityHidden(true)
+        } content: {
+            SupportCodeText(ref: device.ref)
+            lastCheck.font(.caption).foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var lastCheck: Text {
+        switch device.blocked {
+        case true? where isObserving: Text("Would have been blocked on its last check")
+        case true?: Text("Blocked on its last check")
+        case false?: Text("Allowed on its last check")
+        case nil: Text("No checks in the last 30 days")
+        }
+    }
+}
+
+/// One of the accounts used on a device. The Worker keeps only its hash, so that is its name.
+struct LinkedUserRow: View {
+    let user: LinkedUser
+
+    var body: some View {
+        DatedRow(date: user.lastSeen) {
+            Image(systemName: user.banned ? "person.crop.circle.badge.xmark" : "person.crop.circle")
+                .foregroundStyle(user.banned ? Color.red : Color.secondary)
+                .accessibilityHidden(true)
+        } content: {
+            // For the eye only: the whole hash is in the row's menu, Copy Hash.
+            Text(verbatim: "\(user.hash.prefix(12))…")
+                .font(.system(.body, design: .monospaced).weight(.medium))
+                .lineLimit(1)
+                .accessibilityHidden(true)
+            Text(user.banned ? "Banned account" : "Account not banned")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// The arrow at the end of a search field that runs it. Its target is 44 points, as touch needs,
 /// while its layout keeps the glyph's size, so the row does not grow.
 struct GoButton: View {

@@ -180,6 +180,7 @@ private struct DestinationView: View {
             case .settings: SettingsView(session: session)
             case .device(let ref, let installHash): DeviceView(session: session, ref: ref, installHash: installHash)
             case .identifier: IdentifierView(session: session)
+            case .account(let hash): IdentifierView(session: session, account: hash)
             case .devices: DevicesView(session: session)
             }
         } else {

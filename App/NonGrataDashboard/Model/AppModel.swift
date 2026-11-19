@@ -42,6 +42,8 @@ enum Destination: Hashable {
     case device(ref: String, installHash: String? = nil)
     /// Look up, ban or unban an identifier of another type (iCloud, user ID…).
     case identifier
+    /// One account, by the hash of its user ID: banned or not, and the devices it was used on.
+    case account(hash: String)
     /// The devices paired with the Worker and their history.
     case devices
 }
@@ -95,6 +97,8 @@ final class AppModel {
             case "device":
                 // The sample data is deterministic, so a throwaway demo Worker knows a blocked ref.
                 if let ref = DemoWorker().sampleRef() { path = [.device(ref: ref)] }
+            case "account":
+                if let hash = DemoWorker().sampleUserHash() { path = [.account(hash: hash)] }
             default: break
             }
         }

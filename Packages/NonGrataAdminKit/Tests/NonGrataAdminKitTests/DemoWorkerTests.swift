@@ -84,6 +84,65 @@ struct DemoWorkerTests {
         #expect(try await c.me().status == .active)
     }
 
+    @Test("The sample device has more checks than a lookup brings, and its checks page through all of them")
+    func deviceHistory() async throws {
+        let c = client
+        let ref = try #require(demo.sampleRef())
+        let recent = try await c.lookup(app: "myapp", ref: ref).checks
+        #expect(recent.count == 20)
+        let all = try await Paginator<Check>.collect { try await c.checks(app: "myapp", ref: ref, limit: 25, cursor: $0) }
+        #expect(all.count == 55)
+        #expect(all.allSatisfy { $0.ref == ref })
+        #expect(all.prefix(20).map(\.createdAt) == recent.map(\.createdAt), "the first page repeats the lookup's")
+        #expect(zip(all, all.dropFirst()).allSatisfy { $0.createdAt > $1.createdAt })
+        #expect(all.last.map { Date(timeIntervalSince1970: 1_800_000_000).timeIntervalSince($0.createdAt) < 30 * 86_400 } == true)
+    }
+
+    @Test("The sample user was seen on four devices, and its first device carried two accounts")
+    func linkedUsersAndDevices() async throws {
+        let c = client
+        #expect(try await c.apps().map(\.linkUsers) == [true, false])
+        let userID = try #require(demo.sampleUserID())
+        let user = try await c.lookup(app: "myapp", kind: .user, identifier: .value(userID))
+        let devices = try #require(user.devices)
+        #expect(user.banned?.kind == .user && user.isKnownUser && user.devicesMore == false)
+        #expect(devices.map(\.blocked) == [true, true, false, nil], "two blocked, one let in, one with no checks left")
+        #expect(devices.first?.ref == demo.sampleRef())
+        #expect(zip(devices, devices.dropFirst()).allSatisfy { $0.lastSeen > $1.lastSeen })
+        #expect(devices.allSatisfy { SupportCode.ref(installHash: $0.installHash) == $0.ref && $0.firstSeen < $0.lastSeen })
+        // By its hash too, and only as a user: the same hash as another kind has no devices.
+        #expect(try await c.lookup(app: "myapp", kind: .user, identifier: .hash(user.hash)).devices == devices)
+        #expect(try await c.lookup(app: "myapp", kind: .icloud, identifier: .hash(user.hash)).devices == nil)
+        #expect(try await c.lookup(app: "myapp", kind: .user, identifier: .value("nobody")).devices == [])
+
+        let device = try await c.lookup(app: "myapp", ref: try #require(devices.first?.ref))
+        let users = try #require(device.users)
+        #expect(users.map(\.banned) == [true, false] && users.first?.hash == user.hash && device.usersMore == false)
+        let other = try await c.lookup(app: "myapp", kind: .user, identifier: .hash(users[1].hash))
+        #expect(other.banned == nil && other.devices?.count == 2)
+
+        // An app that does not link users has neither field.
+        let betaRef = try #require(demo.sampleRef(app: "myapp_beta"))
+        #expect(demo.sampleUserID(app: "myapp_beta") == nil)
+        #expect(try await c.lookup(app: "myapp_beta", ref: betaRef).users == nil)
+        #expect(try await c.lookup(app: "myapp_beta", kind: .user, identifier: .value("sample-2-3")).devices == nil)
+    }
+
+    @Test("While a device's unban is pending it still lists the banned users it carried")
+    func unbanKeepsLinksWhilePending() async throws {
+        let c = client
+        let ref = try #require(demo.sampleRef())
+        let before = try #require(try await c.lookup(app: "myapp", ref: ref).users)
+        _ = try await c.unban(UnbanRequest(app: "myapp", ref: ref))
+        // The Worker drops those links on the check that consumes the unban, not before.
+        let after = try await c.lookup(app: "myapp", ref: ref)
+        #expect(after.unban != nil && after.unban?.consumedAt == nil)
+        #expect(after.users == before && before.map(\.banned) == [true, false])
+        let userID = try #require(demo.sampleUserID())
+        let user = try await c.lookup(app: "myapp", kind: .user, identifier: .value(userID))
+        #expect(user.banned != nil && user.devices?.count == 4)
+    }
+
     @Test("A device unbanned by ref stays pending until it checks in")
     func pendingUnbans() async throws {
         let c = client

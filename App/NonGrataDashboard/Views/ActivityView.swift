@@ -3,13 +3,14 @@
 import NonGrataAdminKit
 import SwiftUI
 
-/// What happened lately in the current app: the devices that were blocked, every check, and the
-/// bans and unbans administrators made.
+/// What happened lately in the current app: the devices that were blocked, and the bans and
+/// unbans administrators made. A device's own checks are on its screen: every check of every
+/// device is a list nobody reads.
 struct ActivityView: View {
     let session: WorkerSession
 
     private enum Mode: Hashable, CaseIterable {
-        case blocked, checks, changes
+        case blocked, changes
 
         /// Each tab names what it lists. "Blocked" is also one check's state, which Spanish says
         /// in the singular: here it is the plural.
@@ -17,7 +18,6 @@ struct ActivityView: View {
             switch self {
             case .blocked: String(localized: "Blocked (activity tab)", defaultValue: "Blocked",
                                   comment: "Activity tab: the devices that were blocked, plural")
-            case .checks: String(localized: "All checks")
             case .changes: String(localized: "Changes")
             }
         }
@@ -56,17 +56,6 @@ struct ActivityView: View {
                         }
                     }
                     if app != nil { PaginationFooter(paginator: checks) }
-                case .checks:
-                    ForEach(checks.items) { check in
-                        if let ref = check.ref {
-                            NavigationLink(value: Destination.device(ref: ref)) { CheckRow(check: check).opensDetail() }
-                                .contextMenu { copySupportCode(ref) }
-                                .onAppear { Task { await checks.loadMoreIfNeeded(after: check) } }
-                        } else {
-                            CheckRow(check: check)
-                        }
-                    }
-                    if app != nil { PaginationFooter(paginator: checks) }
                 case .changes:
                     ForEach(changes.items) { entry in
                         ChangeRow(entry: entry, ownDeviceID: session.ownDeviceID)
@@ -101,7 +90,6 @@ struct ActivityView: View {
             let key = LoadKey(app: app, mode: mode, change: session.changeCount)
             switch mode {
             case .blocked: await checks.load(key) { try await client.checks(app: app, blocked: true, cursor: $0) }
-            case .checks: await checks.load(key) { try await client.checks(app: app, cursor: $0) }
             case .changes: await changes.load(key) { try await client.log(app: app, cursor: $0) }
             }
         }
@@ -111,7 +99,7 @@ struct ActivityView: View {
                 return
             }
             switch mode {
-            case .blocked, .checks: await checks.reload()
+            case .blocked: await checks.reload()
             case .changes: await changes.reload()
             }
         }
@@ -124,8 +112,6 @@ struct ActivityView: View {
         switch mode {
         case .blocked where session.currentApp?.enforce == false:
             Text("Blocking is off, so these devices were let in.")
-        case .checks:
-            Text("A check is each time the app asks whether a device may come in: when it opens, comes back, signs in or signs up.")
         default:
             EmptyView()
         }
@@ -144,9 +130,6 @@ struct ActivityView: View {
         case .blocked where checks.isKnownEmpty:
             ContentUnavailableView("Nothing Blocked", systemImage: "checkmark.circle",
                                    description: Text("No device was blocked in the last 30 days."))
-        case .checks where checks.isKnownEmpty:
-            ContentUnavailableView("No Checks Yet", systemImage: "clock",
-                                   description: Text("No device has opened the app in the last 30 days."))
         case .changes where changes.isKnownEmpty:
             ContentUnavailableView("No Changes Yet", systemImage: "pencil.slash",
                                    description: Text("Bans and unbans will be listed here."))

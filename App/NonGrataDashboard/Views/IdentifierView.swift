@@ -4,10 +4,13 @@ import NonGrataAdminKit
 import SwiftUI
 
 /// Look up one identifier (a value from your backend or logs, or its hash), then ban or unban it.
+/// With `account`, the screen of that one account: nothing to type, and it loads by itself.
 struct IdentifierView: View {
     let session: WorkerSession
+    /// The hash of a user ID, when the screen was opened for that account.
+    let account: String?
 
-    @State private var kind: IdentifierKind = .install
+    @State private var kind: IdentifierKind
     @State private var text = ""
     @State private var result: HashLookup?
     @State private var error: String?
@@ -21,6 +24,12 @@ struct IdentifierView: View {
     @State private var hashOrUserID: HashOrUserID?
     @FocusState private var isFocused: Bool
 
+    init(session: WorkerSession, account: String? = nil) {
+        self.session = session
+        self.account = account
+        _kind = State(initialValue: account == nil ? .install : .user)
+    }
+
     private var app: String? { session.currentApp?.name }
 
     /// A pasted hash is looked up as a hash: as a value the Worker would hash it again and
@@ -29,46 +38,30 @@ struct IdentifierView: View {
 
     var body: some View {
         Form {
-            Section {
-                Picker("Type", selection: $kind) {
-                    ForEach(IdentifierKind.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
-                }
-                HStack {
-                    // A prompt, not a label: on the Mac a label is drawn beside an empty field.
-                    TextField(kind.placeholder, text: $text, prompt: Text(kind.placeholder))
-                        .labelsHidden()
-                        .multilineTextAlignment(.leading)
-                        .font(.system(.body, design: .monospaced))
-                        .focused($isFocused)
-                        .autocorrectionDisabled()
-                        #if os(iOS)
-                        .textInputAutocapitalization(.never)
-                        .submitLabel(.search)
-                        #endif
-                        .onSubmit { submit() }
-                    if isLoading {
-                        ProgressView()
-                    } else {
-                        GoButton(label: "Look Up") { submit() }
-                            .disabled(entry.input == nil && !entry.needsChoice)
-                    }
-                }
-            } footer: {
-                IdentifierFooter(kind: kind, text: text)
-            }
+            if account == nil { entrySection }
             if let error {
-                Section { ErrorBanner(message: error) }
+                // An account's screen asked by itself: it can ask again.
+                Section { ErrorBanner(message: error, retry: account.map { hash in { Task { await lookUp(as: .hash(hash)) } } }) }
             }
-            if let result { resultSection(result) }
+            if let result {
+                resultSection(result)
+                if kind == .user { devicesSection(result) }
+            } else if account != nil, isLoading {
+                Section { ProgressView().frame(maxWidth: .infinity) }
+            }
         }
         .formStyle(.grouped)
-        .navigationTitle("Look Up an Identifier")
+        .navigationTitle(account == nil ? Text("Look Up an Identifier") : Text("Account"))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .hidesKeyboard { isFocused = false }
         .onChange(of: kind) { clear() }
         .onChange(of: text) { clear() }
+        .task(id: "\(app ?? "")#\(session.changeCount)") {
+            // Its devices change with what is done on their screens.
+            if let account { await lookUp(as: .hash(account), keepsOutcome: true) }
+        }
         .asksHashOrUserID($hashOrUserID) { chosen in
             Task { await lookUp(as: chosen) }
         }
@@ -79,6 +72,80 @@ struct IdentifierView: View {
             Button("Unban") { Task { await unban(target) } }
         } message: { target in
             Unbanning.message(target, app: app)
+        }
+    }
+
+    private var entrySection: some View {
+        Section {
+            Picker("Type", selection: $kind) {
+                ForEach(IdentifierKind.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
+            }
+            HStack {
+                // A prompt, not a label: on the Mac a label is drawn beside an empty field.
+                TextField(kind.placeholder, text: $text, prompt: Text(kind.placeholder))
+                    .labelsHidden()
+                    .multilineTextAlignment(.leading)
+                    .font(.system(.body, design: .monospaced))
+                    .focused($isFocused)
+                    .autocorrectionDisabled()
+                    #if os(iOS)
+                    .textInputAutocapitalization(.never)
+                    .submitLabel(.search)
+                    #endif
+                    .onSubmit { submit() }
+                if isLoading {
+                    ProgressView()
+                } else {
+                    GoButton(label: "Look Up") { submit() }
+                        .disabled(entry.input == nil && !entry.needsChoice)
+                }
+            }
+        } footer: {
+            IdentifierFooter(kind: kind, text: text)
+        }
+    }
+
+    /// The devices an account was used on. Without the field the Worker does not keep them:
+    /// when it says it could, how to turn that on.
+    @ViewBuilder
+    private func devicesSection(_ result: HashLookup) -> some View {
+        if let devices = result.devices {
+            Section {
+                if devices.isEmpty {
+                    Text("No device was seen with this account.")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(devices) { device in
+                        NavigationLink(value: Destination.device(ref: device.ref, installHash: device.installHash)) {
+                            LinkedDeviceRow(device: device, isObserving: session.currentApp?.enforce == false)
+                        }
+                        .contextMenu {
+                            Button("Copy Support Code", systemImage: "doc.on.doc") { Clipboard.copy(device.ref) }
+                        }
+                    }
+                }
+            } header: {
+                Text("Devices")
+            } footer: {
+                VStack(alignment: .leading, spacing: 6) {
+                    if devices.isEmpty {
+                        Text("The Worker remembers a device for 180 days after the account was last used on it.")
+                    } else {
+                        Text("The devices this account was used on. A ban of the account blocks each of them the next time it opens the app.")
+                    }
+                    if result.devicesMore == true {
+                        Text("Only the 100 used most recently are listed.")
+                    }
+                }
+            }
+        } else if let app = session.currentApp, app.linkUsers == false {
+            Section {
+            } footer: {
+                // The Worker's variable, as the Worker reads it (`/apps` lowercases the suffix).
+                let variable = Text(verbatim: "LINK_USERS_\(app.name.uppercased())")
+                    .font(.system(.footnote, design: .monospaced))
+                Text("To see the devices an account is used on, set \(variable) to true in the Worker and deploy it again.")
+            }
         }
     }
 
@@ -145,7 +212,8 @@ struct IdentifierView: View {
         }
     }
 
-    private func lookUp(as chosen: IdentifierInput? = nil) async {
+    /// `keepsOutcome`: a reload the screen did by itself leaves what the last action said.
+    private func lookUp(as chosen: IdentifierInput? = nil, keepsOutcome: Bool = false) async {
         guard let app, let input = chosen ?? entry.input, !isLoading else { return }
         isFocused = false
         isLoading = true
@@ -153,7 +221,7 @@ struct IdentifierView: View {
         do {
             result = try await session.client.lookup(app: app, kind: kind, identifier: input)
             lookedUp = input
-            outcome = nil
+            if !keepsOutcome { outcome = nil }
             error = nil
         } catch is CancellationError {
         } catch {

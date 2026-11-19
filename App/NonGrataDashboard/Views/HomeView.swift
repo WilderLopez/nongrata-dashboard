@@ -4,7 +4,8 @@ import NonGrataAdminKit
 import SwiftUI
 
 /// The first screen of a Worker, built around what people open the app for: find a device by
-/// its support code or install ID, and see what was blocked lately.
+/// its support code or install ID (or an account by its user ID, where the Worker links users),
+/// and see what was blocked lately.
 struct HomeView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.usesSidebar) private var usesSidebar
@@ -117,8 +118,9 @@ struct HomeView: View {
         Section {
             HStack {
                 // At the accessibility sizes the long prompt shrinks to fit: say it shorter.
-                TextField(text: $query, prompt: typeSize.isAccessibilitySize ? Text("Code or ID") : Text("Support code or install ID")) {
-                    Text("Support code or install ID")
+                // The long prompt of three things does not fit an iPhone's field either.
+                TextField(text: $query, prompt: typeSize.isAccessibilitySize || findsAccounts ? Text("Code or ID") : findLabel) {
+                    findLabel
                 }
                 // A Mac form would show the label beside the prompt; VoiceOver still reads it.
                 .labelsHidden()
@@ -126,7 +128,8 @@ struct HomeView: View {
                 .focused($isQueryFocused)
                 .autocorrectionDisabled()
                 #if os(iOS)
-                .textInputAutocapitalization(.characters)
+                // A user ID goes as it is typed: capitals would make it another one.
+                .textInputAutocapitalization(findsAccounts ? .never : .characters)
                 .keyboardType(.asciiCapable)
                 .submitLabel(.search)
                 #endif
@@ -143,10 +146,21 @@ struct HomeView: View {
                 ErrorBanner(message: findError)
             }
         } header: {
-            Text("Find a device")
+            findsAccounts ? Text("Find a device or an account") : Text("Find a device")
         } footer: {
-            Text("The 8-character code a banned user sees in your app, or their install ID.")
+            if findsAccounts {
+                Text("The 8-character code a banned user sees in your app, their install ID, or their user ID exactly as your app sends it.")
+            } else {
+                Text("The 8-character code a banned user sees in your app, or their install ID.")
+            }
         }
+    }
+
+    /// The Worker links users to devices for this app: a user ID finds its account.
+    private var findsAccounts: Bool { session.currentApp?.linkUsers == true }
+
+    private var findLabel: Text {
+        findsAccounts ? Text("Support code, install ID or user ID") : Text("Support code or install ID")
     }
 
     @ViewBuilder
@@ -213,38 +227,51 @@ struct HomeView: View {
 
     private var trimmedQuery: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-    /// A support code opens its device. Anything else is an install ID (or its hash): the Worker
-    /// hashes it, and the hash gives the support code.
+    /// A support code opens its device, and so does an install ID (or its hash): the Worker
+    /// hashes it, and the hash gives the support code. Where the Worker links users, a user ID
+    /// opens its account; it has no shape of its own, so the Worker is asked first whether it
+    /// knows the text as one.
     private func find() async {
-        let value = trimmedQuery
-        guard !value.isEmpty, let app = session.currentApp?.name, !isFinding else { return }
+        let shape = FindQuery(text: query)
+        guard shape != .empty, let app = session.currentApp?.name, !isFinding else { return }
         isQueryFocused = false
-        // A code read out over the phone comes with spaces or a dash, or a character more or
-        // less. Hashed as an install ID it would open another device, under another code. An
-        // install ID is a UUID: 32 hex characters at least.
-        let compact = value.filter { !$0.isWhitespace && $0 != "-" }
-        if compact.count < 32, compact.allSatisfy(\.isHexDigit) {
-            if let ref = SupportCode.normalize(compact) {
-                open(.device(ref: ref))
-            } else {
-                findError = String(localized: "A support code has 8 characters (digits and A to F). This one has \(compact.count).")
-            }
-            return
-        }
-        if value.count == 8 {
-            findError = String(localized: "A support code has 8 characters, digits and A to F.")
-            return
-        }
-        if let ref = SupportCode.ref(installHash: value.lowercased()) {
-            open(.device(ref: ref, installHash: value.lowercased()))
+        if case .installHash(let hash) = shape {
+            if let ref = SupportCode.ref(installHash: hash) { open(.device(ref: ref, installHash: hash)) }
             return
         }
         isFinding = true
         defer { isFinding = false }
         do {
-            let found = try await session.client.lookup(app: app, kind: .install, identifier: .value(value))
-            guard let ref = SupportCode.ref(installHash: found.hash) else { throw AdminError.invalidResponse }
-            open(.device(ref: ref, installHash: found.hash))
+            var user: HashLookup?
+            if findsAccounts, let userID = shape.userID(in: query) {
+                user = try await session.client.lookup(app: app, kind: .user, identifier: .value(userID))
+            }
+            if let user, user.isKnownUser {
+                open(.account(hash: user.hash))
+                return
+            }
+            switch shape {
+            case .supportCode(let ref):
+                open(.device(ref: ref))
+            case .shortHex(let count) where user != nil:
+                findError = String(localized: "No account has this user ID, and a support code has 8 characters (digits and A to F): this one has \(count).")
+            case .shortHex(let count):
+                findError = String(localized: "A support code has 8 characters (digits and A to F). This one has \(count).")
+            case .eightCharacters where user != nil:
+                findError = String(localized: "No account has this user ID, and a support code has only digits and A to F.")
+            case .eightCharacters:
+                findError = String(localized: "A support code has 8 characters, digits and A to F.")
+            case .other where user != nil:
+                // Not an install ID and not a code: an account the Worker has not seen yet,
+                // which can still be banned from its screen.
+                if let user { open(.account(hash: user.hash)) }
+            case .uuid(let value), .other(let value):
+                let found = try await session.client.lookup(app: app, kind: .install, identifier: .value(value))
+                guard let ref = SupportCode.ref(installHash: found.hash) else { throw AdminError.invalidResponse }
+                open(.device(ref: ref, installHash: found.hash))
+            case .empty, .installHash:
+                break
+            }
         } catch is CancellationError {
         } catch {
             findError = ErrorText.message(for: error)

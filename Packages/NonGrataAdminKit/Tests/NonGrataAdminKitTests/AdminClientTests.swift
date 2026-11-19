@@ -161,6 +161,45 @@ struct AdminClientTests {
         #expect(devices[1].platform == .other && !devices[1].isRevoked)
     }
 
+    @Test("Decodes a user's devices and a device's users, and tells them from a Worker that has neither")
+    func linkedUsersAndDevices() async throws {
+        let install = String(repeating: "a1", count: 32)
+        let user = String(repeating: "9f", count: 32)
+        let transport = FakeTransport(
+            .status(200, """
+                {"app":"myapp","hash":"\(user)","banned":null,"devices":[
+                {"ref":"A1B2C3D4","install_hash":"\(install)","first_seen":1794000000000,"last_seen":1794943390138,"blocked":0},
+                {"ref":"B1B2C3D4","install_hash":"\(install)","first_seen":1,"last_seen":2,"blocked":1},
+                {"ref":"C1B2C3D4","install_hash":"\(install)","first_seen":1,"last_seen":2,"blocked":null}],"devices_more":true}
+                """),
+            .status(200, #"{"app":"myapp","hash":"\#(user)","banned":null,"devices":[],"devices_more":false}"#),
+            .status(200, #"{"app":"myapp","hash":"\#(user)","banned":null}"#),
+            .status(200, """
+                {"app":"myapp","ref":"A1B2C3D4","unban":null,"checks":[],"users":[
+                {"hash":"\(user)","first_seen":1794000000000,"last_seen":1794943390138,"banned":1}],"users_more":false}
+                """),
+            .status(200, #"{"app":"myapp","ref":"A1B2C3D4","unban":null,"checks":[]}"#),
+            .status(200, #"{"apps":[{"app":"a","enforce":true,"devicecheck":true,"link_users":true},{"app":"b","enforce":true,"devicecheck":true,"link_users":false},{"app":"c","enforce":true,"devicecheck":true}]}"#)
+        )
+        let c = client(transport)
+        let seen = try await c.lookup(app: "myapp", kind: .user, identifier: .value("u-42"))
+        #expect(seen.devices?.map(\.blocked) == [false, true, nil] && seen.devicesMore == true)
+        #expect(seen.devices?.first == LinkedDevice(ref: "A1B2C3D4", installHash: install, firstSeen: Date(milliseconds: 1_794_000_000_000),
+                                                    lastSeen: Date(milliseconds: 1_794_943_390_138), blocked: false))
+        #expect(seen.isKnownUser)
+        let none = try await c.lookup(app: "myapp", kind: .user, identifier: .value("u-43"))
+        #expect(none.devices == [] && none.devicesMore == false && !none.isKnownUser, "supported, none seen")
+        let unsupported = try await c.lookup(app: "myapp", kind: .user, identifier: .value("u-44"))
+        #expect(unsupported.devices == nil && unsupported.devicesMore == nil && !unsupported.isKnownUser)
+
+        let device = try await c.lookup(app: "myapp", ref: "A1B2C3D4")
+        #expect(device.users == [LinkedUser(hash: user, firstSeen: Date(milliseconds: 1_794_000_000_000),
+                                            lastSeen: Date(milliseconds: 1_794_943_390_138), banned: true)])
+        #expect(device.usersMore == false)
+        #expect(try await c.lookup(app: "myapp", ref: "A1B2C3D4").users == nil)
+        #expect(try await c.apps().map(\.linkUsers) == [true, false, nil])
+    }
+
     @Test("A 200 that does not match the contract is an invalid response")
     func invalidResponse() async {
         let transport = FakeTransport(.status(200, #"{"app":"myapp","items":[{"blocked":2}],"next_cursor":null}"#))

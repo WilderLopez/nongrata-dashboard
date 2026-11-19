@@ -31,16 +31,6 @@
         }
       }
     },
-    "A check is each time the app asks whether a device may come in: when it opens, comes back, signs in or signs up.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Una comprobación es cada vez que la app pregunta si un dispositivo puede entrar: al abrirse, al volver, al iniciar sesión o al registrarse."
-          }
-        }
-      }
-    },
     "A development Worker on this machine, over plain HTTP. Use it only with wrangler dev.": {
       "localizations": {
         "es": {
@@ -97,6 +87,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Acceso"
+          }
+        }
+      }
+    },
+    "Account": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuenta"
+          }
+        }
+      }
+    },
+    "Account not banned": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuenta no baneada"
+          }
+        }
+      }
+    },
+    "Accounts": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuentas"
           }
         }
       }
@@ -211,22 +231,22 @@
         }
       }
     },
-    "All checks": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Comprobaciones"
-          }
-        }
-      }
-    },
     "Allowed": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Permitido"
+          }
+        }
+      }
+    },
+    "Allowed on its last check": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitido en su última comprobación"
           }
         }
       }
@@ -485,6 +505,16 @@
         }
       }
     },
+    "Banned account": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuenta baneada"
+          }
+        }
+      }
+    },
     "Banned devices still get in and are only recorded. To block, set %@ to true in the Worker and deploy it again.": {
       "localizations": {
         "es": {
@@ -607,6 +637,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bloqueado a partir de la próxima vez que abra la app."
+          }
+        }
+      }
+    },
+    "Blocked on its last check": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bloqueado en su última comprobación"
           }
         }
       }
@@ -1031,6 +1071,16 @@
         }
       }
     },
+    "Devices": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dispositivos"
+          }
+        }
+      }
+    },
     "Done": {
       "localizations": {
         "es": {
@@ -1167,6 +1217,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Buscar un dispositivo"
+          }
+        }
+      }
+    },
+    "Find a device or an account": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar un dispositivo o una cuenta"
           }
         }
       }
@@ -1551,16 +1611,6 @@
         }
       }
     },
-    "No Checks Yet": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aún sin comprobaciones"
-          }
-        }
-      }
-    },
     "No Matches": {
       "localizations": {
         "es": {
@@ -1571,12 +1621,32 @@
         }
       }
     },
-    "No device has opened the app in the last 30 days.": {
+    "No account has this user ID, and a support code has 8 characters (digits and A to F): this one has %lld.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ningún dispositivo ha abierto la app en los últimos 30 días."
+            "value": "Ninguna cuenta tiene este ID de usuario, y un código de soporte tiene 8 caracteres (dígitos y letras de la A a la F): este tiene %lld."
+          }
+        }
+      }
+    },
+    "No account has this user ID, and a support code has only digits and A to F.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninguna cuenta tiene este ID de usuario, y un código de soporte solo tiene dígitos y letras de la A a la F."
+          }
+        }
+      }
+    },
+    "No checks in the last 30 days": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin comprobaciones en los últimos 30 días"
           }
         }
       }
@@ -1587,6 +1657,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No se bloqueó ningún dispositivo en los últimos 30 días."
+          }
+        }
+      }
+    },
+    "No device was seen with this account.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se ha visto ningún dispositivo con esta cuenta."
           }
         }
       }
@@ -1821,6 +1901,16 @@
         }
       }
     },
+    "Only the 100 used most recently are listed.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo se muestran los 100 usados más recientemente."
+          }
+        }
+      }
+    },
     "Only this identifier leaves the list. A blocked device stays blocked: to free it, unban it by its support code.": {
       "localizations": {
         "es": {
@@ -1907,6 +1997,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Emparejando con %@…"
+          }
+        }
+      }
+    },
+    "Paste it exactly as your app sends it: capital and small letters count.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pégalo tal como lo envía tu app: las mayúsculas y las minúsculas cuentan."
           }
         }
       }
@@ -2198,6 +2298,16 @@
         }
       }
     },
+    "Show Earlier Checks": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar comprobaciones anteriores"
+          }
+        }
+      }
+    },
     "Since": {
       "localizations": {
         "es": {
@@ -2304,6 +2414,16 @@
         }
       }
     },
+    "Support code, install ID or user ID": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Código, ID de instalación o de usuario"
+          }
+        }
+      }
+    },
     "That device loses access at once. To use it again, pair it again.": {
       "localizations": {
         "es": {
@@ -2330,6 +2450,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "El código de 8 caracteres que tu app muestra a un usuario baneado, o su ID de instalación."
+          }
+        }
+      }
+    },
+    "The 8-character code a banned user sees in your app, their install ID, or their user ID exactly as your app sends it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El código de 8 caracteres que tu app muestra a un usuario baneado, su ID de instalación, o su ID de usuario tal como lo envía tu app."
           }
         }
       }
@@ -2394,6 +2524,16 @@
         }
       }
     },
+    "The Worker remembers a device for 180 days after the account was last used on it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El Worker recuerda un dispositivo durante 180 días desde la última vez que se usó la cuenta en él."
+          }
+        }
+      }
+    },
     "The Worker reported a different verification code than this device computed. Cancel this pairing in the terminal and start again.": {
       "localizations": {
         "es": {
@@ -2410,6 +2550,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No se pudo entender la respuesta del Worker."
+          }
+        }
+      }
+    },
+    "The accounts used on this device. The Worker keeps only their hashes, so it cannot say whose they are. Open one to ban it or to see its other devices.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las cuentas usadas en este dispositivo. El Worker solo guarda sus hashes, así que no puede decir de quién son. Abre una para banearla o para ver sus otros dispositivos."
           }
         }
       }
@@ -2440,6 +2590,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "El baneo empieza la próxima vez que se abra la app. A partir de entonces cubre el dispositivo entero, no solo este identificador."
+          }
+        }
+      }
+    },
+    "The devices this account was used on. A ban of the account blocks each of them the next time it opens the app.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los dispositivos en los que se usó esta cuenta. Un baneo de la cuenta bloquea cada uno la próxima vez que abra la app."
           }
         }
       }
@@ -2500,6 +2660,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "El desbaneo se aplicó %@."
+          }
+        }
+      }
+    },
+    "These are all its checks of the last 30 days.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estas son todas sus comprobaciones de los últimos 30 días."
           }
         }
       }
@@ -2884,6 +3054,16 @@
         }
       }
     },
+    "To see the devices an account is used on, set %@ to true in the Worker and deploy it again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para ver los dispositivos en los que se usa una cuenta, define %@ como true en el Worker y despliégalo de nuevo."
+          }
+        }
+      }
+    },
     "Too many attempts. Wait a minute and try again.": {
       "localizations": {
         "es": {
@@ -3206,6 +3386,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Se habría bloqueado"
+          }
+        }
+      }
+    },
+    "Would have been blocked on its last check": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se habría bloqueado en su última comprobación"
           }
         }
       }

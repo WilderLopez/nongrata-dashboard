@@ -270,6 +270,10 @@ struct IdentifierFooter: View {
         case .empty, .value:
             VStack(alignment: .leading, spacing: 6) {
                 Text(kind.explanation)
+                if kind == .user {
+                    // The Worker hashes a user ID as it comes: "Ana42" and "ana42" are two IDs.
+                    Text("Paste it exactly as your app sends it: capital and small letters count.")
+                }
                 Text("Its hash works too: paste it as it is.")
             }
         }

@@ -582,6 +582,17 @@ public struct RefLookup: Decodable, Sendable, Hashable {
     public var ref: String
     public var unban: Unban?
     public var checks: [Check]
+    /// The accounts seen on this device, the one seen most recently first, 100 at most. `nil`
+    /// when the app does not link users (or the Worker is older); empty when it does and none
+    /// was seen.
+    public var users: [LinkedUser]? = nil
+    /// There are more than the 100 of `users`.
+    public var usersMore: Bool? = nil
+
+    enum CodingKeys: String, CodingKey {
+        case app, ref, unban, checks, users
+        case usersMore = "users_more"
+    }
 }
 
 /// A device unbanned by its support code that has not checked in since.
@@ -601,6 +612,92 @@ public struct HashLookup: Decodable, Sendable, Hashable {
     public var hash: String
     /// `nil` when the hash is not banned.
     public var banned: Ban?
+    /// The devices this user was seen on, the one seen most recently first, 100 at most. Only
+    /// in a lookup by user ID of an app that links users: `nil` otherwise, empty when it does
+    /// and none was seen.
+    public var devices: [LinkedDevice]? = nil
+    /// There are more than the 100 of `devices`.
+    public var devicesMore: Bool? = nil
+
+    enum CodingKeys: String, CodingKey {
+        case app, hash, banned, devices
+        case devicesMore = "devices_more"
+    }
+
+    /// The Worker knows this user: it is banned, or it was seen on a device. A value that is
+    /// neither may not be a user ID at all.
+    public var isKnownUser: Bool { banned != nil || devices?.isEmpty == false }
+}
+
+/// A device a user was seen on: one of the `devices` of a lookup by user ID.
+public struct LinkedDevice: Decodable, Sendable, Hashable, Identifiable {
+    public var ref: String
+    /// The hash of the device's install ID: what bans that one device.
+    public var installHash: String
+    public var firstSeen: Date
+    /// Renewed once a day at most, so it may be a day behind the device's last check.
+    public var lastSeen: Date
+    /// The device's last check: blocked (in observation mode, it would have been) or let in.
+    /// `nil` with no check in the last 30 days.
+    public var blocked: Bool?
+
+    public var id: String { ref }
+
+    public init(ref: String, installHash: String, firstSeen: Date, lastSeen: Date, blocked: Bool?) {
+        self.ref = ref
+        self.installHash = installHash
+        self.firstSeen = firstSeen
+        self.lastSeen = lastSeen
+        self.blocked = blocked
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case ref, blocked
+        case installHash = "install_hash"
+        case firstSeen = "first_seen"
+        case lastSeen = "last_seen"
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        ref = try c.decode(String.self, forKey: .ref)
+        installHash = try c.decode(String.self, forKey: .installHash)
+        firstSeen = try c.millis(.firstSeen)
+        lastSeen = try c.millis(.lastSeen)
+        blocked = try c.optionalFlag(.blocked)
+    }
+}
+
+/// A user seen on a device: one of the `users` of a lookup by support code. Only its hash: the
+/// Worker cannot say who it is.
+public struct LinkedUser: Decodable, Sendable, Hashable, Identifiable {
+    public var hash: String
+    public var firstSeen: Date
+    public var lastSeen: Date
+    public var banned: Bool
+
+    public var id: String { hash }
+
+    public init(hash: String, firstSeen: Date, lastSeen: Date, banned: Bool) {
+        self.hash = hash
+        self.firstSeen = firstSeen
+        self.lastSeen = lastSeen
+        self.banned = banned
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case hash, banned
+        case firstSeen = "first_seen"
+        case lastSeen = "last_seen"
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        hash = try c.decode(String.self, forKey: .hash)
+        firstSeen = try c.millis(.firstSeen)
+        lastSeen = try c.millis(.lastSeen)
+        banned = try c.flag(.banned)
+    }
 }
 
 // MARK: - Device routes (DEVICE-PAIRING.md, draft)
@@ -657,13 +754,22 @@ public struct AppSummary: Codable, Sendable, Hashable, Identifiable {
     public var enforce: Bool
     /// Whether the Worker has the Apple DeviceCheck key for this app.
     public var devicecheck: Bool
+    /// Whether the Worker remembers which users each device has carried, so a lookup can list
+    /// a user's devices and a device's users. `nil` from a Worker older than that.
+    public var linkUsers: Bool?
 
     public var id: String { app }
 
-    public init(app: String, enforce: Bool, devicecheck: Bool) {
+    public init(app: String, enforce: Bool, devicecheck: Bool, linkUsers: Bool? = nil) {
         self.app = app
         self.enforce = enforce
         self.devicecheck = devicecheck
+        self.linkUsers = linkUsers
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case app, enforce, devicecheck
+        case linkUsers = "link_users"
     }
 }
 

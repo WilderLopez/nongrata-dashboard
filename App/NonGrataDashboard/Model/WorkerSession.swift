@@ -10,6 +10,9 @@ struct AppEntry: Hashable, Identifiable {
     var name: String
     var enforce: Bool?
     var devicecheck: Bool?
+    /// The Worker remembers which accounts each device has carried: a lookup lists a user's
+    /// devices and a device's users. `nil` from a Worker that does not say.
+    var linkUsers: Bool?
 
     var id: String { name }
 }
@@ -106,7 +109,7 @@ final class WorkerSession {
         if appsState == .loading || (appsState == .loaded && !force) { return }
         appsState = .loading
         do {
-            apps = try await client.apps().map { AppEntry(name: $0.app, enforce: $0.enforce, devicecheck: $0.devicecheck) }
+            apps = try await client.apps().map { AppEntry(name: $0.app, enforce: $0.enforce, devicecheck: $0.devicecheck, linkUsers: $0.linkUsers) }
             appsState = .loaded
         } catch AdminError.notFound where !fallbackApps.isEmpty {
             // A Worker from before pairing has no /v1/admin/apps: use the names typed by hand.

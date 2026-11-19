@@ -100,11 +100,11 @@ checking the pairing from the terminal, revoking a device, and
 
 ## Features
 
-- **Home**: one field that finds a device by its support code or its install ID, whether blocking
-  is on, and the devices blocked lately. One Worker and one app need no choosing; with several,
+- **Home**: one field that finds a device by its support code or its install ID (and an account by
+  its user ID, see Accounts below), whether blocking is on, and the devices blocked lately. One Worker and one app need no choosing; with several,
   the app name in the title is a menu and Settings lists the Workers.
-- **Device**: blocked, allowed, banned or unban pending, its last checks, and one button: unban
-  the whole device, or ban it when it was found by its install ID.
+- **Device**: blocked, allowed, banned or unban pending, its checks of the last 30 days, and one
+  button: unban the whole device, or ban it when it was found by its install ID.
 - **Banned**: one row per device, by its support code, whatever the number of identifiers it is
   banned by; a ban the Worker cannot tie to a device (an account, say) has a row of its own. Plain
   names for the kinds ("Vendor ID (IDFV)", "Install ID", "iCloud account", "User ID"), "Automatic"
@@ -114,7 +114,11 @@ checking the pairing from the terminal, revoking a device, and
   device's next check too: until the Worker has blocked it, its row says "Ban pending", and its
   details say when it was blocked.
 - **Look up an identifier**: a value from your backend or logs, or its hash; then ban or unban it.
-- **Activity**: blocked devices, all checks, and the changes administrators made.
+- **Accounts**, for an app whose Worker links users to devices (`LINK_USERS_<APP>`): a user ID
+  shows whether the account is banned and the devices it was used on, each one a tap from its
+  screen; a device lists the accounts used on it, as hashes, so the account behind a support code
+  can be banned too. A user ID must be typed exactly as your app sends it.
+- **Activity**: the devices blocked lately and the changes administrators made.
 - **Settings**: the Worker and its apps, this device's access, the paired devices (with revoke and
   the history of pairings), the Workers on this device, and removing the Worker.
 - On iPhone, one navigation stack. On iPad and Mac, a short sidebar (Home, Banned, Activity,

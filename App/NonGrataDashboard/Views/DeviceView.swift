@@ -20,6 +20,11 @@ struct DeviceView: View {
     @State private var isWorking = false
     @State private var actionError: String?
     @State private var banTarget: BanTarget?
+    /// The device's checks beyond the lookup's few, a page at a time; `nil` until asked for.
+    @State private var history: Paginator<Check>?
+
+    /// How many checks a lookup brings at most: with that many, there may be earlier ones.
+    private static let lookupChecks = 20
 
     private var app: String? { session.currentApp?.name }
 
@@ -74,6 +79,7 @@ struct DeviceView: View {
             }
             if let result {
                 if session.canModify, let action = action(for: result) { actionSection(action) }
+                if let users = result.users, !users.isEmpty { accountsSection(users, more: result.usersMore == true) }
                 checksSection(result)
             }
         }
@@ -138,13 +144,55 @@ struct DeviceView: View {
         }
     }
 
+    /// The accounts used on this device, each a door to its screen: ban it there, or see where
+    /// else it was used.
+    private func accountsSection(_ users: [LinkedUser], more: Bool) -> some View {
+        Section {
+            ForEach(users) { user in
+                NavigationLink(value: Destination.account(hash: user.hash)) { LinkedUserRow(user: user) }
+                    .contextMenu {
+                        Button("Copy Hash", systemImage: "doc.on.doc") { Clipboard.copy(user.hash) }
+                    }
+            }
+        } header: {
+            Text("Accounts")
+        } footer: {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("The accounts used on this device. The Worker keeps only their hashes, so it cannot say whose they are. Open one to ban it or to see its other devices.")
+                if more { Text("Only the 100 used most recently are listed.") }
+            }
+        }
+    }
+
+    /// The lookup's checks, or the pages read since "Show Earlier Checks". Not an endless list:
+    /// a form on the Mac shows every row at once, and would ask for every page.
     private func checksSection(_ result: RefLookup) -> some View {
-        Section("Recent checks") {
-            if result.checks.isEmpty {
+        let checks = history.flatMap { $0.items.isEmpty ? nil : $0.items } ?? result.checks
+        return Section {
+            if checks.isEmpty {
                 Text("None in the last 30 days.")
                     .foregroundStyle(.secondary)
             } else {
-                ForEach(result.checks) { CheckRow(check: $0, showsRef: false) }
+                ForEach(checks) { CheckRow(check: $0, showsRef: false) }
+            }
+            if let history {
+                if let error = history.lastError {
+                    ErrorBanner(message: ErrorText.message(for: error)) { Task { await history.loadNext() } }
+                } else if history.isLoading {
+                    ProgressView()
+                        .frame(maxWidth: .infinity)
+                        .accessibilityLabel("Loading more")
+                } else if history.hasMore {
+                    Button("Show Earlier Checks") { Task { await history.loadNext() } }
+                }
+            } else if result.checks.count >= Self.lookupChecks {
+                Button("Show Earlier Checks") { Task { await showHistory() } }
+            }
+        } header: {
+            Text("Recent checks")
+        } footer: {
+            if let history, !history.hasMore, history.lastError == nil {
+                Text("These are all its checks of the last 30 days.")
             }
         }
     }
@@ -207,10 +255,22 @@ struct DeviceView: View {
             }
             result = try await lookup
             error = nil
+            // What changed above changed here too: the pages read start over.
+            await history?.reload()
         } catch is CancellationError {
         } catch {
             self.error = ErrorText.message(for: error)
         }
+    }
+
+    /// The first page repeats the checks already shown, and replaces them.
+    private func showHistory() async {
+        guard let app else { return }
+        let client = session.client
+        let ref = ref
+        let paginator = Paginator<Check> { try await client.checks(app: app, ref: ref, limit: 100, cursor: $0) }
+        history = paginator
+        await paginator.loadNext()
     }
 
     /// The full unban, by support code; with the install hash too when it is known, so that row

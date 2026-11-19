@@ -17,6 +17,17 @@ public final class DemoWorker: HTTPTransport {
         var checks: [Check]
         var log: [LogEntry]
         var pendingUnbans: [String: Date] = [:]
+        var links: [Link] = []
+        /// A user ID that is banned and has devices, for trying a lookup.
+        var sampleUserID: String?
+    }
+
+    /// A user seen on a device, both as hashes.
+    private struct Link {
+        var user: String
+        var install: String
+        var firstSeen: Date
+        var lastSeen: Date
     }
 
     private var apps: [String: AppState] = [:]
@@ -50,8 +61,8 @@ public final class DemoWorker: HTTPTransport {
         }
         deviceEvents.sort { $0.createdAt > $1.createdAt }
         // A real Worker lists the HASH_PREFIX_ suffix in lowercase, so a "-" shows up as "_".
-        addApp(AppSummary(app: "myapp", enforce: true, devicecheck: true), seed: 1, bans: 137, checks: 240)
-        addApp(AppSummary(app: "myapp_beta", enforce: false, devicecheck: false), seed: 2, bans: 12, checks: 60)
+        addApp(AppSummary(app: "myapp", enforce: true, devicecheck: true, linkUsers: true), seed: 1, bans: 137, checks: 240)
+        addApp(AppSummary(app: "myapp_beta", enforce: false, devicecheck: false, linkUsers: false), seed: 2, bans: 12, checks: 60)
     }
 
     // MARK: - Sample data
@@ -95,6 +106,12 @@ public final class DemoWorker: HTTPTransport {
                 createdAt: t.addingTimeInterval(-Double(i) * 1_700 - 120)
             ))
         }
+        // The first device has a longer past, all of it let in: more than a lookup brings.
+        for i in 0..<45 {
+            checks.append(Check(ref: refs[0], blocked: false, matched: false, bit0: summary.devicecheck ? false : nil,
+                                intent: intents[i % intents.count],
+                                createdAt: t.addingTimeInterval(-Double(checkCount) * 1_700 - Double(i + 1) * 9 * 3_600)))
+        }
         var log: [LogEntry] = []
         for (i, ban) in bans.enumerated() where ban.reason == .manual && i < 60 {
             // Rows older than migration 0003 have no actor.
@@ -107,6 +124,27 @@ public final class DemoWorker: HTTPTransport {
 
         var state = AppState(summary: summary, prefix: prefix, bans: bans, checks: checks, log: log)
         state.pendingUnbans[refs[3]] = t.addingTimeInterval(-86_400 * 2)
+        if summary.linkUsers == true {
+            // The first banned user ID was seen on four devices: two blocked on their last
+            // check, one let in and one gone for months. The first device carried a second
+            // account too, not banned, which another device shares.
+            func install(_ name: String) -> String { Self.sha256Hex("\(prefix):install:\(name)") }
+            func link(_ user: String, _ name: String, first: Double, last: Double) -> Link {
+                Link(user: Self.sha256Hex("\(prefix):user:\(user)"), install: install(name),
+                     firstSeen: t.addingTimeInterval(-first * 86_400), lastSeen: t.addingTimeInterval(-last * 86_400))
+            }
+            let banned = "sample-\(seed)-3"
+            let other = "sample-\(seed)-other"
+            state.sampleUserID = banned
+            state.links = [
+                link(banned, "install-\(seed)-0", first: 40, last: 0.01),
+                link(banned, "install-\(seed)-4", first: 21, last: 0.2),
+                link(banned, "install-\(seed)-5", first: 9, last: 0.3),
+                link(banned, "install-\(seed)-gone", first: 150, last: 70),
+                link(other, "install-\(seed)-0", first: 12, last: 3),
+                link(other, "install-\(seed)-2", first: 30, last: 0.1),
+            ]
+        }
         apps[summary.app] = state
         appOrder.append(summary.app)
     }
@@ -114,6 +152,17 @@ public final class DemoWorker: HTTPTransport {
     /// A support code that has checks in the sample data, for trying Lookup.
     public func sampleRef(app: String = "myapp") -> String? {
         apps[app]?.checks.first(where: \.blocked)?.ref
+    }
+
+    /// A user ID that is banned and was seen on several devices, for trying a lookup. `nil` for
+    /// an app that does not link users.
+    public func sampleUserID(app: String = "myapp") -> String? {
+        apps[app]?.sampleUserID
+    }
+
+    /// The hash of `sampleUserID`, as a lookup by support code lists it.
+    public func sampleUserHash(app: String = "myapp") -> String? {
+        apps[app].flatMap { state in state.sampleUserID.map { Self.sha256Hex("\(state.prefix):user:\($0)") } }
     }
 
     static func sha256Hex(_ s: String) -> String { Digest.sha256Hex(Data(s.utf8)) }
@@ -201,13 +250,36 @@ public final class DemoWorker: HTTPTransport {
                     Check(ref: nil, blocked: $0.blocked, matched: $0.matched, bit0: $0.bit0, intent: $0.intent, createdAt: $0.createdAt)
                 }
                 let unban = state.pendingUnbans[r].map { DemoUnban(created_at: $0.milliseconds, consumed_at: nil) }
-                return ok(DemoRefLookup(app: appName, ref: r, unban: unban, checks: Array(checks)))
+                var users: [DemoLinkedUser]?
+                if state.summary.linkUsers == true {
+                    users = state.links.filter { SupportCode.ref(installHash: $0.install) == r }
+                        .sorted { $0.lastSeen > $1.lastSeen }
+                        .map { link in
+                            DemoLinkedUser(hash: link.user, first_seen: link.firstSeen.milliseconds, last_seen: link.lastSeen.milliseconds,
+                                           banned: state.bans.contains { $0.hash == link.user } ? 1 : 0)
+                        }
+                }
+                return ok(DemoRefLookup(app: appName, ref: r, unban: unban, checks: Array(checks),
+                                        users: users.map { Array($0.prefix(100)) }, users_more: users.map { $0.count > 100 }))
             }
             if valueIsHash(kind: query["kind"], value: query["value"], hash: query["hash"]) { return error(400, "value is a hash") }
             guard let hash = resolveHash(state, kind: query["kind"], value: query["value"], hash: query["hash"]) else {
                 return error(400, "missing ref, value or hash")
             }
-            return ok(DemoHashLookup(app: appName, hash: hash, banned: state.bans.first { $0.hash == hash }))
+            var devices: [DemoLinkedDevice]?
+            if query["kind"] == "user", state.summary.linkUsers == true {
+                devices = state.links.filter { $0.user == hash }
+                    .sorted { $0.lastSeen > $1.lastSeen }
+                    .compactMap { link in
+                        guard let ref = SupportCode.ref(installHash: link.install) else { return nil }
+                        // The checks are newest first: the first of that device is its last one.
+                        let last = state.checks.first { $0.ref == ref }
+                        return DemoLinkedDevice(ref: ref, install_hash: link.install, first_seen: link.firstSeen.milliseconds,
+                                                last_seen: link.lastSeen.milliseconds, blocked: last.map { $0.blocked ? 1 : 0 })
+                    }
+            }
+            return ok(DemoHashLookup(app: appName, hash: hash, banned: state.bans.first { $0.hash == hash },
+                                     devices: devices.map { Array($0.prefix(100)) }, devices_more: devices.map { $0.count > 100 }))
         case (.post, "/v1/admin/ban"):
             guard let kindName = body["kind"] as? String, let kind = IdentifierKind(rawValue: kindName) else {
                 return error(400, "invalid kind")
@@ -254,6 +326,9 @@ public final class DemoWorker: HTTPTransport {
                 state.pendingUnbans[ref] = now()
                 // Like the Worker: the automatic bans that device propagated go at once.
                 state.bans.removeAll { $0.reason == .propagated && $0.ref == ref }
+                // The Worker also makes the device let go of the banned users it carried, but
+                // on the check that consumes the unban. No device checks in here, so the
+                // links stay, as they do on a Worker while the unban is pending.
             }
             state.log.insert(LogEntry(action: .unban, kind: kindName.flatMap(IdentifierKind.init(rawValue:)), hash: hash,
                                       ref: ref, note: nil, deviceID: nil, actor: "device:\(Self.deviceID)", createdAt: now()), at: 0)
@@ -348,6 +423,8 @@ private struct DemoRefLookup: Encodable {
     var ref: String
     var unban: DemoUnban?
     var checks: [Check]
+    var users: [DemoLinkedUser]?
+    var users_more: Bool?
 
     func encode(to encoder: any Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
@@ -355,24 +432,57 @@ private struct DemoRefLookup: Encodable {
         try c.encode(ref, forKey: .ref)
         try c.encode(unban, forKey: .unban)
         try c.encode(checks, forKey: .checks)
+        // Absent, not null, for an app that does not link users.
+        try c.encodeIfPresent(users, forKey: .users)
+        try c.encodeIfPresent(users_more, forKey: .users_more)
     }
 
-    enum CodingKeys: String, CodingKey { case app, ref, unban, checks }
+    enum CodingKeys: String, CodingKey { case app, ref, unban, checks, users, users_more }
+}
+
+private struct DemoLinkedUser: Encodable {
+    var hash: String
+    var first_seen: Int64
+    var last_seen: Int64
+    var banned: Int
+}
+
+private struct DemoLinkedDevice: Encodable {
+    var ref: String
+    var install_hash: String
+    var first_seen: Int64
+    var last_seen: Int64
+    var blocked: Int?
+
+    func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(ref, forKey: .ref)
+        try c.encode(install_hash, forKey: .install_hash)
+        try c.encode(first_seen, forKey: .first_seen)
+        try c.encode(last_seen, forKey: .last_seen)
+        try c.encode(blocked, forKey: .blocked)
+    }
+
+    enum CodingKeys: String, CodingKey { case ref, install_hash, first_seen, last_seen, blocked }
 }
 
 private struct DemoHashLookup: Encodable {
     var app: String
     var hash: String
     var banned: Ban?
+    var devices: [DemoLinkedDevice]?
+    var devices_more: Bool?
 
     func encode(to encoder: any Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(app, forKey: .app)
         try c.encode(hash, forKey: .hash)
         try c.encode(banned, forKey: .banned)
+        try c.encodeIfPresent(devices, forKey: .devices)
+        try c.encodeIfPresent(devices_more, forKey: .devices_more)
     }
 
-    enum CodingKeys: String, CodingKey { case app, hash, banned }
+    enum CodingKeys: String, CodingKey { case app, hash, banned, devices, devices_more }
 }
 
 private struct BanResponseOut: Encodable {
