@@ -10,8 +10,9 @@ import Security
 /// - The key is created with `.privateKeyUsage` plus `.biometryCurrentSet` (`.userPresence`
 ///   where there is no biometry), accessible only when unlocked, on this device only.
 /// - Reads reuse one authenticated `LAContext` for at most `policy.maxAge` (5 minutes, the
-///   app's own timer; `endSession()` ends it when the app goes to the background). Mutations and
-///   the pairing proof evaluate a new context, so Face ID or Touch ID is asked every time.
+///   app's own timer; `endSession()` ends it when the app goes to the background), and reads made
+///   together share one prompt. Mutations and the pairing proof evaluate a new context, so Face ID
+///   or Touch ID is asked every time; that one then serves the reads (`AuthenticationSession`).
 /// - `.biometryCurrentSet` kills the key when Face ID or Touch ID is re-enrolled. The store keeps
 ///   the biometry enrollment state of the moment the key was made (in `stateStorage`) and, when
 ///   it has changed, fails with `SigningKeyError.keyInvalidated` instead of a vague error.
@@ -22,16 +23,15 @@ import Security
 public final class SecureEnclaveKeyStore: SigningKeyStore {
     private let prompts: AuthenticationPrompts
     private let policy: AuthenticationSessionPolicy
-    private let now: () -> Date
     private let stateStorage: (any SecretStorage)?
-    private var session: (context: LAContext, authenticatedAt: Date)?
+    private let session: AuthenticationSession<LAContext>
 
     public init(prompts: AuthenticationPrompts, policy: AuthenticationSessionPolicy = .init(),
                 stateStorage: (any SecretStorage)? = nil, now: @escaping () -> Date = Date.init) {
         self.prompts = prompts
         self.policy = policy
         self.stateStorage = stateStorage
-        self.now = now
+        session = AuthenticationSession(policy: policy, now: now) { $0.invalidate() }
     }
 
     /// Whether this device has a Secure Enclave at all.
@@ -122,16 +122,18 @@ public final class SecureEnclaveKeyStore: SigningKeyStore {
     }
 
     public func endSession() {
-        session?.context.invalidate()
-        session = nil
+        session.end()
     }
 
     // MARK: - Private
 
     private func authenticatedContext(for use: KeyUse) async throws(SigningKeyError) -> LAContext {
-        if let session, policy.mayReuse(authenticatedAt: session.authenticatedAt, now: now(), use: use) {
-            return session.context
-        }
+        guard let context = await session.context(for: use, evaluate: evaluate) else { throw .authenticationFailed }
+        return context
+    }
+
+    /// Shows the Face ID or Touch ID prompt once; `nil` when it fails or is cancelled.
+    private func evaluate(_ use: KeyUse) async -> LAContext? {
         let context = LAContext()
         if !use.requiresFreshAuthentication {
             // A device unlock with biometry in the last few minutes counts for reads only.
@@ -144,12 +146,7 @@ public final class SecureEnclaveKeyStore: SigningKeyStore {
                 continuation.resume(returning: success)
             }
         }
-        guard ok else { throw .authenticationFailed }
-        if !use.requiresFreshAuthentication {
-            endSession()
-            session = (context, now())
-        }
-        return context
+        return ok ? context : nil
     }
 
     private func privateKey(tag: String, context: LAContext?) throws(SigningKeyError) -> SecKey {
