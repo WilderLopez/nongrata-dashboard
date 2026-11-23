@@ -117,7 +117,8 @@ checking the pairing from the terminal, revoking a device, and
 - **Accounts**, for an app whose Worker links users to devices (`LINK_USERS_<APP>`): a user ID
   shows whether the account is banned and the devices it was used on, each one a tap from its
   screen; a device lists the accounts used on it, as hashes, so the account behind a support code
-  can be banned too. A user ID must be typed exactly as your app sends it.
+  can be banned too. Capital letters in a user ID do not matter (a Worker from before NonGrata
+  lowercased them takes it as typed).
 - **Activity**: the devices blocked lately and the changes administrators made.
 - **Settings**: the Worker and its apps, this device's access, the paired devices (with revoke and
   the history of pairings), the Workers on this device, and removing the Worker.

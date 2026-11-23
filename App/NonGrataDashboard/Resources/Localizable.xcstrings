@@ -2001,16 +2001,6 @@
         }
       }
     },
-    "Paste it exactly as your app sends it: capital and small letters count.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pégalo tal como lo envía tu app: las mayúsculas y las minúsculas cuentan."
-          }
-        }
-      }
-    },
     "Paste the Link Instead": {
       "localizations": {
         "es": {
@@ -2454,12 +2444,12 @@
         }
       }
     },
-    "The 8-character code a banned user sees in your app, their install ID, or their user ID exactly as your app sends it.": {
+    "The 8-character code a banned user sees in your app, their install ID, or their user ID.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El código de 8 caracteres que tu app muestra a un usuario baneado, su ID de instalación, o su ID de usuario tal como lo envía tu app."
+            "value": "El código de 8 caracteres que tu app muestra a un usuario baneado, su ID de instalación, o su ID de usuario."
           }
         }
       }

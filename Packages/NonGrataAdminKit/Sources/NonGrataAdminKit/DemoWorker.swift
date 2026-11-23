@@ -351,9 +351,21 @@ public final class DemoWorker: HTTPTransport {
     private func resolveHash(_ state: AppState, kind: String?, value: String?, hash: String?) -> String? {
         if let hash, SupportCode.isHash(hash) { return hash }
         guard let kind, IdentifierKind(rawValue: kind) != nil, let value, !value.isEmpty else { return nil }
-        let normalized = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        let v = (kind == "idfv" || kind == "install") ? normalized.uppercased() : normalized
-        return Self.sha256Hex("\(state.prefix):\(kind):\(v)")
+        return Self.sha256Hex("\(state.prefix):\(kind):\(Self.normalize(kind: kind, value: value))")
+    }
+
+    /// Like the Worker's `normalizeValue`: space, tab and line breaks go from both ends; the
+    /// UUID kinds have a-z uppercased; a user ID has A-Z lowercased, and only those ("Ñ" stays).
+    static func normalize(kind: String, value: String) -> String {
+        let trimmed = value.trimmingCharacters(in: CharacterSet(charactersIn: " \t\n\r"))
+        func mapped(_ range: ClosedRange<Character>, _ change: (Character) -> String) -> String {
+            String(trimmed.flatMap { range.contains($0) && $0.isASCII ? change($0) : String($0) })
+        }
+        switch kind {
+        case "idfv", "install": return mapped("a"..."z") { $0.uppercased() }
+        case "user": return mapped("A"..."Z") { $0.lowercased() }
+        default: return trimmed
+        }
     }
 
     private func page<Item: Encodable>(_ app: String?, _ items: [Item], _ query: [String: String]) -> HTTPResponse {

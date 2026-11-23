@@ -128,7 +128,8 @@ struct HomeView: View {
                 .focused($isQueryFocused)
                 .autocorrectionDisabled()
                 #if os(iOS)
-                // A user ID goes as it is typed: capitals would make it another one.
+                // A user ID is not a code to shout: the Worker lowercases it, but one from before
+                // that takes it as typed.
                 .textInputAutocapitalization(findsAccounts ? .never : .characters)
                 .keyboardType(.asciiCapable)
                 .submitLabel(.search)
@@ -149,7 +150,7 @@ struct HomeView: View {
             findsAccounts ? Text("Find a device or an account") : Text("Find a device")
         } footer: {
             if findsAccounts {
-                Text("The 8-character code a banned user sees in your app, their install ID, or their user ID exactly as your app sends it.")
+                Text("The 8-character code a banned user sees in your app, their install ID, or their user ID.")
             } else {
                 Text("The 8-character code a banned user sees in your app, or their install ID.")
             }

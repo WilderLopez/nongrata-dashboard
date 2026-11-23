@@ -191,6 +191,30 @@ struct DemoWorkerTests {
         #expect(try await c.ban(BanRequest(app: "myapp", kind: .install, identifier: .hash(install.hash))).unbanCancelled == nil)
     }
 
+    @Test("Hashes a value like the Worker: NonGrata's own vectors of each normalization rule", arguments: [
+        (IdentifierKind.user, "user_12345", "83b1273587f3f4c91e0dcab9c6952765dfb2b00f743d0979cb9679d82f493854"),
+        (.user, "User_12345", "83b1273587f3f4c91e0dcab9c6952765dfb2b00f743d0979cb9679d82f493854"),
+        (.user, "  user_12345\n", "83b1273587f3f4c91e0dcab9c6952765dfb2b00f743d0979cb9679d82f493854"),
+        (.user, "user_12345\u{A0}", "9d97841901376293c23ca2743eab4adaa32ac948ecaf682e7775a91bb5b1862a"),
+        (.user, "José Ñúñez 😎", "ca8fecc41f74c557dd879a0f9585b7ecba4738cc9bf3b06c2cbe66e0b5e77bc7"),
+        (.user, " 018F3B2A-7C4D-7E1A-9B3C-5D6E7F8091A2\n", "51e07d19f834bae2ef800eb54f92fcf0b892ff39d685b2a01599851a93b3feca"),
+    ])
+    func normalization(kind: IdentifierKind, value: String, hash: String) async throws {
+        // The sample app's prefix is the vectors': "myapp-ban-v1".
+        #expect(try await client.lookup(app: "myapp", kind: kind, identifier: .value(value)).hash == hash)
+    }
+
+    @Test("An install ID in lowercase is the same device; an iCloud name keeps its case")
+    func normalizationOfOtherKinds() async throws {
+        let c = client
+        let upper = try await c.lookup(app: "myapp", kind: .install, identifier: .value("3F2504E0-4F89-11D3-9A0C-0305E82C3301"))
+        let lower = try await c.lookup(app: "myapp", kind: .install, identifier: .value("3f2504e0-4f89-11d3-9a0c-0305e82c3301 "))
+        #expect(upper.hash == lower.hash)
+        let name = try await c.lookup(app: "myapp", kind: .icloud, identifier: .value("_Ab12"))
+        let other = try await c.lookup(app: "myapp", kind: .icloud, identifier: .value("_ab12"))
+        #expect(name.hash != other.hash)
+    }
+
     @Test("Answers errors like a Worker")
     func errors() async {
         let c = client
