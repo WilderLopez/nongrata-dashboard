@@ -55,8 +55,16 @@ enum Destination: Hashable {
 final class AppModel {
     private(set) var workers: [PairedWorker] = []
     var selectedWorker: WorkerRef? {
-        didSet { if oldValue != selectedWorker { path = [] } }
+        didSet {
+            guard oldValue != selectedWorker else { return }
+            path = []
+            // Remembered for the next launch. The sample data is not: it starts off.
+            if case .paired(let id) = selectedWorker {
+                UserDefaults.standard.set(id.uuidString, forKey: Self.lastWorkerKey)
+            }
+        }
     }
+    private static let lastWorkerKey = "NonGrataLastWorker"
     /// The section selected in the sidebar. Without a sidebar it stays `.home`: the section on
     /// screen is the first of `path`.
     var section: Pane = .home
@@ -192,7 +200,8 @@ final class AppModel {
         } catch {
             storageError = ErrorText.message(for: error)
         }
-        // Without a choice, show the only (or first) Worker: most people have one.
+        // Without a choice, show the one shown last time, else the only (or first) Worker: most
+        // people have one.
         let isValid: Bool
         switch selectedWorker {
         case .paired(let id): isValid = worker(id) != nil
@@ -200,7 +209,9 @@ final class AppModel {
         case nil: isValid = false
         }
         if !isValid {
-            selectedWorker = workers.first.map { .paired($0.id) } ?? (isDemoActive ? .demo : nil)
+            let last = UserDefaults.standard.string(forKey: Self.lastWorkerKey).flatMap(UUID.init(uuidString:))
+            let worker = workers.first { $0.id == last } ?? workers.first
+            selectedWorker = worker.map { .paired($0.id) } ?? (isDemoActive ? .demo : nil)
         }
     }
 
@@ -298,6 +309,10 @@ final class AppModel {
         }
         if let tag = worker.keyTag { try? env.keyStore.deleteKey(tag: tag) }
         try env.workerStore.remove(id: worker.id)
+        UserDefaults.standard.removeObject(forKey: WorkerSession.lastAppKey(worker.id))
+        if UserDefaults.standard.string(forKey: Self.lastWorkerKey) == worker.id.uuidString {
+            UserDefaults.standard.removeObject(forKey: Self.lastWorkerKey)
+        }
         sessions[ref] = nil
         if selectedWorker == ref {
             selectedWorker = nil

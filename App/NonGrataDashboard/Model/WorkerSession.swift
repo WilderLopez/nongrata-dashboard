@@ -42,7 +42,16 @@ final class WorkerSession {
     private(set) var apps: [AppEntry] = []
     private(set) var appsState: AppsState = .idle
     /// The app the screens show, when the Worker has more than one. `nil` means the first.
-    var selectedApp: String?
+    /// Remembered for the next launch, per Worker.
+    var selectedApp: String? {
+        didSet {
+            guard let key = selectedAppKey, oldValue != selectedApp else { return }
+            UserDefaults.standard.set(selectedApp, forKey: key)
+        }
+    }
+    private var selectedAppKey: String? { workerID.map(Self.lastAppKey) }
+    /// Where the app chosen last on a Worker is kept, in `UserDefaults`.
+    static func lastAppKey(_ workerID: UUID) -> String { "NonGrataLastApp.\(workerID.uuidString)" }
     /// Bumped after a ban or unban, so open lists reload.
     private(set) var changeCount = 0
 
@@ -68,6 +77,7 @@ final class WorkerSession {
         isPending = worker.isPending
         isKeyLost = worker.isKeyLost
         fallbackApps = worker.knownApps ?? []
+        selectedApp = UserDefaults.standard.string(forKey: Self.lastAppKey(worker.id))
 
         switch worker.credential {
         case .device(let deviceID, _, let keyTag):

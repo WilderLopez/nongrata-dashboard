@@ -1,6 +1,6 @@
 # Privacy Policy
 
-*NonGrata Dashboard. Last updated: November 17, 2026.*
+*NonGrata Dashboard. Last updated: November 20, 2026.*
 
 NonGrata Dashboard collects no data. There is no account, no server of ours, no analytics, no
 advertising and no tracking.
@@ -18,8 +18,9 @@ anyone else.
 - For each paired Worker: its address, the names of its apps, and this device's ID and role in
   it, in the Keychain.
 - The key that signs your requests, in the Secure Enclave. It cannot leave the device.
+- Which Worker and which of its apps you had open last, so the app opens on them.
 
-"Remove This Worker" in Settings deletes both.
+"Remove This Worker" in Settings deletes all of it for that Worker.
 
 ## Permissions
 
