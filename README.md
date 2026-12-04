@@ -103,11 +103,11 @@ checking the pairing from the terminal, revoking a device, and
 - **Home**: one field that finds a device by its support code or its install ID (and an account by
   its user ID, see Accounts below), whether blocking is on, and the devices blocked lately. One Worker and one app need no choosing; with several,
   the app name in the title is a menu and Settings lists the Workers.
-- **Device**: blocked, allowed, banned or unban pending, its checks of the last 30 days, and one
-  button: unban the whole device, or ban it when it was found by its install ID.
+- **Device**: blocked, allowed, banned or unban pending, its checks of the last 30 days (each with
+  what the app was doing and whether it is iOS or Android), and one button: unban the whole device, or ban it when it was found by its install ID.
 - **Banned**: one row per device, by its support code, whatever the number of identifiers it is
   banned by; a ban the Worker cannot tie to a device (an account, say) has a row of its own. Plain
-  names for the kinds ("Vendor ID (IDFV)", "Install ID", "iCloud account", "User ID"), "Automatic"
+  names for the kinds ("Vendor ID (IDFV)", "Install ID", "iCloud account", "User ID", "Android ID"), "Automatic"
   for bans the Worker spread, search, filters and swipe to unban: a device's row unbans the whole
   device. Devices unbanned by support code show on top until their next check: their automatic
   bans leave the list with the unban, and they get back in on that check. A ban waits for the

@@ -97,19 +97,23 @@ public final class DemoWorker: HTTPTransport {
         var checks: [Check] = []
         for i in 0..<checkCount {
             let blocked = i % 4 == 0
+            // One device in four is an Android phone, never asked to Apple. None of them is banned:
+            // the bans above are on the devices whose number is a multiple of four.
+            let android = i % refs.count % 4 == 3
             checks.append(Check(
                 ref: refs[i % refs.count],
                 blocked: blocked,
                 matched: blocked && i % 8 == 0,
-                bit0: summary.devicecheck ? (blocked ? true : (i % 5 == 0 ? nil : false)) : nil,
+                bit0: summary.devicecheck && !android ? (blocked ? true : (i % 5 == 0 ? nil : false)) : nil,
                 intent: intents[i % intents.count],
+                platform: android ? "android" : "ios",
                 createdAt: t.addingTimeInterval(-Double(i) * 1_700 - 120)
             ))
         }
         // The first device has a longer past, all of it let in: more than a lookup brings.
         for i in 0..<45 {
             checks.append(Check(ref: refs[0], blocked: false, matched: false, bit0: summary.devicecheck ? false : nil,
-                                intent: intents[i % intents.count],
+                                intent: intents[i % intents.count], platform: "ios",
                                 createdAt: t.addingTimeInterval(-Double(checkCount) * 1_700 - Double(i + 1) * 9 * 3_600)))
         }
         var log: [LogEntry] = []
@@ -247,7 +251,8 @@ public final class DemoWorker: HTTPTransport {
             if let ref = query["ref"] {
                 guard let r = SupportCode.normalize(ref) else { return error(400, "invalid ref") }
                 let checks = state.checks.filter { $0.ref == r }.prefix(20).map {
-                    Check(ref: nil, blocked: $0.blocked, matched: $0.matched, bit0: $0.bit0, intent: $0.intent, createdAt: $0.createdAt)
+                    Check(ref: nil, blocked: $0.blocked, matched: $0.matched, bit0: $0.bit0, intent: $0.intent, platform: $0.platform,
+                          createdAt: $0.createdAt)
                 }
                 let unban = state.pendingUnbans[r].map { DemoUnban(created_at: $0.milliseconds, consumed_at: nil) }
                 var users: [DemoLinkedUser]?

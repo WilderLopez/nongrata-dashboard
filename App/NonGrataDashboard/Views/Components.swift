@@ -192,7 +192,7 @@ extension IdentifierKind {
         case .install: "The ID NonGrata creates on first launch. It survives reinstalling the app."
         case .icloud: "The iCloud account’s record ID. A ban on it follows the person to their other devices."
         case .user: "An account ID from your own backend."
-        case .androidID: "The Android device ID, for a future Android SDK."
+        case .androidID: "Android’s device ID (ANDROID_ID). It survives reinstalling the app."
         }
     }
 
@@ -275,6 +275,19 @@ enum CheckIntent {
         case "signup": return Text("signing up")
         // The app asked again on its own, without any of the above.
         case "refresh": return Text("checking again")
+        default: return Text(verbatim: raw)
+        }
+    }
+}
+
+/// The platform of a check, as its usual name. `nil` for rows older than the Worker's migration
+/// 0006, which did not record it.
+enum CheckPlatform {
+    static func title(_ raw: String?) -> Text? {
+        guard let raw, !raw.isEmpty else { return nil }
+        switch raw {
+        case "ios": return Text(verbatim: "iOS")
+        case "android": return Text(verbatim: "Android")
         default: return Text(verbatim: raw)
         }
     }
@@ -522,11 +535,12 @@ struct CheckRow: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// "Blocked · app launch", as one text so it wraps naturally in any language.
+    /// "Blocked · app launch · Android", as one text so it wraps naturally in any language.
     private var headline: Text {
         let verdict = Text(check.blocked ? "Blocked" : "Allowed").fontWeight(.medium)
-        guard let intent = CheckIntent.title(check.intent) else { return verdict }
-        return verdict + Text(verbatim: " · ").foregroundStyle(.secondary) + intent.foregroundStyle(.secondary)
+        return [CheckIntent.title(check.intent), CheckPlatform.title(check.platform)]
+            .compactMap { $0 }
+            .reduce(verdict) { $0 + Text(verbatim: " · ").foregroundStyle(.secondary) + $1.foregroundStyle(.secondary) }
     }
 
     /// Why a check was blocked: the list, Apple's flag, or both.
@@ -557,8 +571,8 @@ struct BlockedDeviceRow: View {
             } else {
                 Text("Blocked").fontWeight(.medium)
             }
-            if let intent = CheckIntent.title(device.latest.intent) {
-                intent.font(.caption).foregroundStyle(.secondary)
+            if let detail = Self.detail(device.latest) {
+                detail.font(.caption).foregroundStyle(.secondary)
             }
         } extra: {
             if device.count > 1 {
@@ -566,6 +580,13 @@ struct BlockedDeviceRow: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// "app launch · Android", or whichever of the two the check has.
+    private static func detail(_ check: Check) -> Text? {
+        let parts = [CheckIntent.title(check.intent), CheckPlatform.title(check.platform)].compactMap { $0 }
+        guard let first = parts.first else { return nil }
+        return parts.dropFirst().reduce(first) { $0 + Text(verbatim: " · ") + $1 }
     }
 }
 

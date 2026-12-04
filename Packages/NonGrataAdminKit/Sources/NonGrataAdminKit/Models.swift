@@ -300,22 +300,26 @@ public struct Check: Codable, Sendable, Hashable, Identifiable {
     /// `nil` when Apple was not asked or did not answer.
     public var bit0: Bool?
     public var intent: String?
+    /// `ios` or `android`; `nil` in rows older than the Worker's migration 0006, or from a Worker
+    /// that does not send it.
+    public var platform: String?
     public var createdAt: Date
 
     /// Not unique on the server (no row id is returned), but unique enough for a list.
     public var id: String { "\(ref ?? "-")-\(createdAt.milliseconds)-\(blocked)-\(matched)-\(String(describing: bit0))-\(intent ?? "")" }
 
-    public init(ref: String?, blocked: Bool, matched: Bool, bit0: Bool?, intent: String?, createdAt: Date) {
+    public init(ref: String?, blocked: Bool, matched: Bool, bit0: Bool?, intent: String?, platform: String? = nil, createdAt: Date) {
         self.ref = ref
         self.blocked = blocked
         self.matched = matched
         self.bit0 = bit0
         self.intent = intent
+        self.platform = platform
         self.createdAt = createdAt
     }
 
     enum CodingKeys: String, CodingKey {
-        case ref, blocked, matched, bit0, intent
+        case ref, blocked, matched, bit0, intent, platform
         case createdAt = "created_at"
     }
 
@@ -326,6 +330,7 @@ public struct Check: Codable, Sendable, Hashable, Identifiable {
         matched = try c.flag(.matched)
         bit0 = try c.optionalFlag(.bit0)
         intent = try c.decodeIfPresent(String.self, forKey: .intent)
+        platform = try c.decodeIfPresent(String.self, forKey: .platform)
         createdAt = try c.millis(.createdAt)
     }
 
@@ -336,6 +341,7 @@ public struct Check: Codable, Sendable, Hashable, Identifiable {
         try c.encode(WireFlag(value: matched), forKey: .matched)
         try c.encode(bit0.map(WireFlag.init(value:)), forKey: .bit0)
         try c.encode(intent, forKey: .intent)
+        try c.encode(platform, forKey: .platform)
         try c.encodeMillis(createdAt, forKey: .createdAt)
     }
 }

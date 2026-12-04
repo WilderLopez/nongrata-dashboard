@@ -72,6 +72,12 @@ struct DemoWorkerTests {
         #expect(lookup.ref == ref && !lookup.checks.isEmpty && lookup.checks.count <= 20)
         let blocked = try await c.checks(app: "myapp", blocked: true, limit: 100)
         #expect(!blocked.items.isEmpty && blocked.items.allSatisfy(\.blocked))
+        #expect(lookup.checks.allSatisfy { $0.platform != nil }, "a lookup keeps each check's platform")
+        let recent = try await c.checks(app: "myapp", limit: 100).items
+        let android = recent.filter { $0.platform == "android" }
+        #expect(!android.isEmpty && android.allSatisfy { $0.bit0 == nil }, "Apple is never asked for an Android device")
+        #expect(Set(android.compactMap(\.ref)).isDisjoint(with: recent.filter { $0.platform == "ios" }.compactMap(\.ref)),
+                "a device keeps its platform")
         #expect(try await c.apps().map(\.app) == ["myapp", "myapp_beta"])
         let first = try await c.revoke(deviceID: "dev-ipad-2")
         let again = try await c.revoke(deviceID: "dev-ipad-2")

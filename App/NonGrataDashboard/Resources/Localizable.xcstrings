@@ -271,6 +271,16 @@
         }
       }
     },
+    "Android’s device ID (ANDROID_ID). It survives reinstalling the app.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El ID de dispositivo de Android (ANDROID_ID). Sobrevive a reinstalar la app."
+          }
+        }
+      }
+    },
     "Any origin": {
       "localizations": {
         "es": {
@@ -2450,16 +2460,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "El código de 8 caracteres que tu app muestra a un usuario baneado, su ID de instalación, o su ID de usuario."
-          }
-        }
-      }
-    },
-    "The Android device ID, for a future Android SDK.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El ID de dispositivo de Android, para un futuro SDK de Android."
           }
         }
       }

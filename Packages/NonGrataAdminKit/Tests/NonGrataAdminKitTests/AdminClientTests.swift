@@ -89,7 +89,7 @@ struct AdminClientTests {
         let transport = FakeTransport(
             .status(200, """
                 {"app":"myapp","items":[{"ref":"7F3A9C21","blocked":1,"matched":0,"bit0":1,"intent":"launch","created_at":1762786800000},
-                {"ref":"0B4E6D12","blocked":1,"matched":1,"bit0":null,"intent":"signup","created_at":1762786200000}],
+                {"ref":"0B4E6D12","blocked":1,"matched":1,"bit0":null,"intent":"signup","platform":"android","created_at":1762786200000}],
                 "next_cursor":"MTc2Mjc4NjIwMDAwMC40Mg"}
                 """),
             .status(200, """
@@ -113,6 +113,8 @@ struct AdminClientTests {
         let checks = try await c.checks(app: "myapp")
         #expect(checks.items.count == 2)
         #expect(checks.items[0].bit0 == true && checks.items[1].bit0 == nil)
+        // A row older than the Worker's migration 0006 has no platform.
+        #expect(checks.items[0].platform == nil && checks.items[1].platform == "android")
         #expect(checks.items[0].createdAt == Date(milliseconds: 1_762_786_800_000))
         #expect(checks.nextCursor == "MTc2Mjc4NjIwMDAwMC40Mg")
 
