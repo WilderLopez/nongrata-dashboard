@@ -79,5 +79,10 @@ schemes:
         NonGrataDashboard: all
     run:
       config: Debug
+    # The package's tests, so `xcodebuild test` and an Xcode Cloud test action run them too.
+    test:
+      config: Debug
+      targets:
+        - package: NonGrataAdminKit/NonGrataAdminKitTests
     archive:
       config: Release

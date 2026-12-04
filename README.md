@@ -157,6 +157,23 @@ Team ID, bundle ID or Worker address out of the repo.
 It uploads nothing. The version is `MARKETING_VERSION` in `App/project.yml`; `make archive
 BUILD=2` sets the build number.
 
+### Xcode Cloud
+
+The repo is ready for [Xcode Cloud](https://developer.apple.com/xcode-cloud/), which archives in
+Apple's cloud and sends the builds to App Store Connect. The Xcode project is not in the repo, so
+`App/ci_scripts/ci_post_clone.sh` makes it on each build: it installs XcodeGen, writes
+`Config/Local.xcconfig` with the Team ID and bundle ID that Xcode Cloud provides for your app, and
+generates the project. To set it up, once:
+
+1. Push the repo to GitHub, GitLab or Bitbucket, and run `make generate` with your
+   `Local.xcconfig` in place.
+2. Open `App/NonGrataDashboard.xcodeproj` in Xcode. In the Report navigator choose Cloud, then
+   Get Started, pick the NonGrataDashboard product and grant access to the repository.
+3. In the workflow, add an Archive action for iOS and another for macOS, and, to run the
+   package's tests there too, a Test action on macOS with the NonGrataDashboard scheme.
+4. If you have uploaded builds by hand, set the next build number in App Store Connect (your app,
+   Xcode Cloud, Settings, Build Number) above the last one: Xcode Cloud numbers its own builds.
+
 ### Trying it without pairing
 
 - **Sample data**: "Explore Sample Data" on the first screen.
@@ -169,7 +186,7 @@ BUILD=2` sets the build number.
 | Path | What it is |
 |---|---|
 | `Packages/NonGrataAdminKit` | All the logic, as a Swift package with tests: models, `AdminClient`, keyset pagination, request signing, pairing, the Secure Enclave key store, Keychain storage and the demo Worker. |
-| `App/` | The SwiftUI app (`project.yml` for XcodeGen, `Config/` for signing values). |
+| `App/` | The SwiftUI app (`project.yml` for XcodeGen, `Config/` for signing values, `ci_scripts/` for Xcode Cloud). |
 | `App/Icon/AppIcon.svg` | The icon source; `make icon` renders the PNGs. |
 | `scripts/` | `check-public.sh`, `check-vectors.sh` and `render-icon.sh`. |
 | `metadata/` | The App Store listing, in English and Spanish, in the layout `asc metadata` reads. |
